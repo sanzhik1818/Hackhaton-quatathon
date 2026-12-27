@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from trace_lite.cases import CHECKS, STATUSES, headline, plural
+from trace_lite.cases import CHECKS, ICONS, STATUSES, headline, plural
 from trace_lite.detectors import money
 from trace_lite.flow import flow_html
 from trace_lite.graph import account_figure
@@ -16,7 +16,7 @@ ROOT = Path(__file__).parent
 DEMO = ROOT / "data" / "transactions.csv"
 PAGES = ["Дела", "Операции", "Счета", "Данные"]
 LEVELS = ["высокий", "средний", "низкий"]
-LEVEL_STYLE = {"высокий": "color:#c8281e;font-weight:600", "средний": "color:#a85f00;font-weight:600",
+LEVEL_STYLE = {"высокий": "color:#c4311c;font-weight:600", "средний": "color:#96590a;font-weight:600",
                "низкий": "color:#5d626b"}
 
 st.set_page_config(page_title="TRACE Lite", page_icon=":material/account_tree:", layout="wide")
@@ -94,23 +94,26 @@ def page_cases(a):
 def case_list(a):
     done = sum(case_state(s.id)["status"] != STATUSES[0] for s in a.schemes)
     st.subheader(f"{len(a.schemes)} {plural(len(a.schemes), 'дело', 'дела', 'дел')}")
-    st.caption(f"Разобрано: {done}. Сначала самые крупные суммы.")
+    st.caption(f"Собраны из {len(a.transactions)} операций. Разобрано: {done}.")
     with st.container(height=760, border=False, key="case_list"):
         for s in a.schemes:
             status = case_state(s.id)["status"]
             mark = "" if status == STATUSES[0] else f"  \n{status}"
             st.button(f"**{money(s.amount)}**  \n{s.kind}{mark}", key=f"open_{s.id}", width="stretch",
+                      icon=f":material/{ICONS.get(s.kind, 'account_tree')}:",
                       type="primary" if s.id == st.session_state.case else "secondary",
                       on_click=go, args=("Дела",), kwargs={"case": s.id})
 
 
 def case_view(a, case):
     part = a.transactions[a.transactions["transaction_id"].isin(case.tx_ids)].sort_values("timestamp")
-    st.caption(f"{case.id}. {case.kind}")
-    st.title(headline(case), anchor=False)
-    html, height = flow_html(a, case)
-    st.iframe(html, height=height)
-    st.caption("Число в круге: риск счёта от 0 до 100. Красный: высокий, коричневый: средний, серый: низкий.")
+    with st.container(key="stage"):
+        st.caption(f"{case.id}. {case.kind}")
+        st.title(headline(case), anchor=False)
+        html, height = flow_html(a, case)
+        st.iframe(html, height=height)
+    st.caption("Чем толще поток, тем больше сумма. Число на счёте: риск от 0 до 100, "
+               "красный высокий, жёлтый средний, серый низкий.")
 
     why, decision = st.columns([3, 2], gap="large")
     with why:
@@ -200,7 +203,7 @@ def page_accounts(a):
         st.metric("Получил", money(row.received))
         st.metric("Отправил", money(row.sent))
         st.markdown("\n".join(f"- {r[0].upper() + r[1:]}" for r in row.reasons))
-    with graph:
+    with graph, st.container(key="stage"):
         figure, hidden = account_figure(a, account, depth, risky)
         st.plotly_chart(figure, width="stretch", key="fig_account", config={"displaylogo": False})
         st.caption("Стрелка показывает, куда ушли деньги. Наведите курсор на счёт или линию, чтобы увидеть подробности."

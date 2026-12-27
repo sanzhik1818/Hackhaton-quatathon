@@ -1,25 +1,28 @@
 [theme]
 base = "light"
-primaryColor = "#16181d"
+primaryColor = "#00463c"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f4f4f2"
-textColor = "#16181d"
-borderColor = "#dcdcd8"
-redColor = "#c8281e"
-orangeColor = "#a85f00"
-font = "'Golos Text':https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap, sans-serif"
+secondaryBackgroundColor = "#f1f4f1"
+textColor = "#10201c"
+borderColor = "#d5ddd8"
+redColor = "#c4311c"
+orangeColor = "#96590a"
+font = "'Golos Text':https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap, sans-serif"
 headingFontWeights = [700, 700, 600]
-headingFontSizes = ["32px", "20px", "17px"]
+headingFontSizes = ["34px", "20px", "17px"]
 metricValueFontSize = "26px"
 metricValueFontWeight = 700
-baseRadius = "6px"
-paddingTop = "2.2rem"
+baseRadius = "8px"
+paddingTop = "1.6rem"
 showWidgetBorder = true
-dataframeHeaderBackgroundColor = "#f4f4f2"
+dataframeHeaderBackgroundColor = "#f1f4f1"
 
 [theme.sidebar]
-backgroundColor = "#f4f4f2"
-secondaryBackgroundColor = "#ffffff"
+backgroundColor = "#00332b"
+secondaryBackgroundColor = "#00463c"
+textColor = "#f2f8ea"
+borderColor = "#1f5c51"
+primaryColor = "#e6f5c8"
 
 [client]
 toolbarMode = "minimal"

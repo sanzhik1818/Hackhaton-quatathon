@@ -1,37 +1,39 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap">
 <style>
-:root{--ink:#16181d;--soft:#5d626b;--line:#dcdcd8;--high:#c8281e;--mid:#a85f00;--low:#6d737d}
+:root{--stage:#00463c;--money:#e6f5c8;--deep:#00332b;--soft:#b5d3c8;--line:#2f7466;--high:#ff7a63;--mid:#f3bd57;--low:#9fbfb5}
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--ink);font:14px/1.4 "Golos Text",system-ui,sans-serif}
-.box{overflow-x:auto}
-svg{display:block;min-width:620px}
-text{fill:var(--ink);font-size:13px;text-anchor:middle}
-.id{font-weight:600}.role,.kept{fill:var(--soft);font-size:12px}
-.sum{font-weight:600}.time{fill:var(--soft);font-weight:400}
-.halo{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
-.score{fill:#fff;font-weight:700;font-size:14px}
-g{transition:opacity .25s}
-.bar{display:flex;align-items:center;gap:22px;height:74px;border-top:1px solid var(--line);padding:0 2px}
-button{font:600 14px "Golos Text",system-ui,sans-serif;color:#fff;background:var(--ink);border:0;border-radius:6px;height:38px;padding:0 16px;cursor:pointer;white-space:nowrap}
-button:hover{background:#33373f}
-:focus-visible{outline:2px solid #8a8f98;outline-offset:2px}
+html{overflow:hidden}
+body{margin:0;background:var(--stage);color:#fff;font:14px/1.4 "Golos Text",system-ui,sans-serif}
+.box{overflow:hidden}
+@media(max-width:639px){.box{overflow-x:auto}}
+svg{display:block;min-width:640px}
+text{fill:#fff;font-size:13px;text-anchor:middle}
+.id{font-weight:600}.role,.kept,.time{fill:var(--soft);font-size:12.5px}
+.halo{paint-order:stroke;stroke:var(--stage);stroke-width:5px;stroke-linejoin:round}
+.sum{font-weight:700}.in{fill:var(--deep)}.in .time{fill:#3d6a5e}
+.score{fill:#1d1206;font-weight:800;font-size:17px}
+g{transition:opacity .3s}
+.bar{display:flex;align-items:center;gap:22px;height:74px}
+button{font:700 14px "Golos Text",system-ui,sans-serif;color:var(--deep);background:var(--money);border:0;border-radius:8px;height:42px;min-width:186px;padding:0 18px;cursor:pointer;white-space:nowrap}
+button:hover{background:#fff}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .when{flex:1;min-width:0}
-output{display:block;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+output{display:block;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Шкала настоящего времени: одна отметка на каждый перевод */
-.time-line{position:relative;height:28px;margin:2px 8px 0;cursor:pointer;touch-action:none}
+.time-line{position:relative;height:28px;margin:2px 9px 0;cursor:pointer;touch-action:none}
 .time-line::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;background:var(--line)}
-.time-line i{position:absolute;top:8px;width:2px;height:12px;margin-left:-1px;background:#b4b4ae}
-.time-line i.on{background:var(--ink)}
-.time-line b{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);transition:left .2s}
+.time-line i{position:absolute;top:7px;width:3px;height:14px;margin-left:-1px;border-radius:1px;background:#5b9a8b}
+.time-line i.on{background:var(--money)}
+.time-line b{position:absolute;top:5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--money);transition:left .2s}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="box"><svg id="flow" role="img" aria-label="Схема переводов между счетами"></svg></div>
 <div class="bar"><button id="play">Показать путь денег</button>
 <div class="when"><output id="now"></output><div class="time-line" id="step" role="slider" tabindex="0" aria-label="Перевод по времени" aria-valuemin="1"></div></div></div>
 <script>{
-const D = /*DATA*/null, NS = 'http://www.w3.org/2000/svg', R = 21;
+const D = /*DATA*/null, NS = 'http://www.w3.org/2000/svg', HALF = 24;      // HALF: половина ширины счёта
 const svg = document.getElementById('flow'), play = document.getElementById('play'),
       step = document.getElementById('step'), now = document.getElementById('now');
 const color = {'высокий': 'var(--high)', 'средний': 'var(--mid)', 'низкий': 'var(--low)'};
@@ -50,76 +52,129 @@ function el(name, attrs, parent, text) {
   return e;
 }
 
+// Толщина потока показывает сумму
+const total = {in: {}, out: {}};
+for (const e of D.edges) {
+  total.in[e.to] = (total.in[e.to] || 0) + e.amount;
+  total.out[e.from] = (total.out[e.from] || 0) + e.amount;
+}
+const through = id => Math.max(total.in[id] || 0, total.out[id] || 0);
+const scale = D.thick / Math.max(...D.nodes.map(n => through(n.id)));
+// Веер: деньги расходятся (1), сходятся (-1) или идут прямо (0)
+const fan = e => e.shift ? 0 : Math.sign(D.edges.filter(x => x.from === e.from).length - D.edges.filter(x => x.to === e.to).length);
+const wide = e => Math.max(2.5, e.amount * scale);
+
 function draw() {
-  const W = Math.max(620, document.body.clientWidth), H = D.height, at = {};
+  const W = Math.max(640, document.body.clientWidth), H = D.height, at = {};
   svg.replaceChildren();
   svg.setAttribute('width', W); svg.setAttribute('height', H);
-  const mark = el('marker', {id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9,
-    markerUnits: 'userSpaceOnUse', orient: 'auto'}, el('defs', {}, svg));
-  el('path', {d: 'M0 0 10 5 0 10z', fill: '#16181d'}, mark);
-  const pad = s => D.nodes.some(n => n.side === s) ? 106 : 74, L = pad('left'), P = pad('right');
-  for (const n of D.nodes) at[n.id] = {x: L + n.x * (W - L - P), y: 10 + n.y * (H - 40)};
+  const pad = s => D.nodes.some(n => n.side === s) ? 112 : 66, L = pad('left'), P = pad('right');
+  for (const n of D.nodes) at[n.id] = {x: L + n.x * (W - L - P), y: 4 + n.y * (H - 36),
+    h: D.circle ? 48 : Math.max(n.side ? 28 : 48, through(n.id) * scale)};
   const lines = el('g', {}, svg), circles = el('g', {}, svg), labels = el('g', {}, svg), nodes = {};
-  const flat = D.nodes.every(n => n.y === D.nodes[0].y) && D.edges.every(e => !e.shift);
+
+  // Потоки у счёта ложатся друг на друга, порядок по высоте второго конца
+  const from = new Map(), to = new Map();
+  for (const n of D.nodes) for (const [key, other, store] of [['from', 'to', from], ['to', 'from', to]]) {
+    const list = D.edges.filter(e => e[key] === n.id).sort((a, b) => at[a[other]].y - at[b[other]].y || a.at - b.at);
+    let y = at[n.id].y - list.reduce((s, e) => s + wide(e), 0) / 2;
+    for (const e of list) { store.set(e, y + wide(e) / 2); y += wide(e); }
+  }
+  const mid = {x: L + (W - L - P) / 2, y: 4 + (H - 36) / 2};
   parts = D.edges.map(e => {
-    const a = at[e.from], b = at[e.to], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len, bend = e.shift * 84;
-    const c = {x: (a.x + b.x) / 2 + nx * bend, y: (a.y + b.y) / 2 + ny * bend};
-    const cut = (p, r) => { const l = Math.hypot(c.x - p.x, c.y - p.y) || 1;
-      return {x: p.x + (c.x - p.x) / l * r, y: p.y + (c.y - p.y) / l * r}; };
-    const s = cut(a, R + 3), t = cut(b, R + 5), line = el('g', {}, lines);
-    const path = el('path', {d: `M${s.x} ${s.y}Q${c.x} ${c.y} ${t.x} ${t.y}`, fill: 'none', stroke: '#16181d',
-      'stroke-width': 1.8, 'marker-end': 'url(#arrow)'}, line);
+    const a = at[e.from], b = at[e.to], w = wide(e), line = el('g', {}, lines);
+    let d;
+    if (D.circle) {
+      const grow = 1 / Math.cos(Math.PI / D.nodes.length) ** 2;
+      d = `M${a.x} ${a.y}Q${mid.x + ((a.x + b.x) / 2 - mid.x) * grow} ${mid.y + ((a.y + b.y) / 2 - mid.y) * grow} ${b.x} ${b.y}`;
+    } else {
+      const x0 = a.x + HALF, x1 = b.x - HALF, y0 = from.get(e), y1 = to.get(e), way = fan(e), bow = e.shift * 20;
+      const c0 = (x1 - x0) * (way < 0 ? .68 : way > 0 ? .3 : .5), c1 = (x1 - x0) * (way > 0 ? .68 : way < 0 ? .3 : .5);
+      d = `M${x0} ${y0}C${x0 + c0} ${y0 + bow} ${x1 - c1} ${y1 + bow} ${x1} ${y1}`;
+    }
+    const path = el('path', {d, fill: 'none', stroke: 'var(--money)', 'stroke-width': w}, line);
     el('title', {}, path, `${e.id}: ${e.from} → ${e.to}, ${money(e.amount)}, ${e.date} ${e.time}`);
-    const label = el('g', {}, labels);
-    return {e, path, line, label};
+    return {e, w, path, line, tip: arrow(path, w, line), label: el('g', {}, labels)};
   });
+
   for (const n of D.nodes) {
-    const {x, y} = at[n.id], g = nodes[n.id] = el('g', {}, circles);
+    const {x, y, h} = at[n.id], g = nodes[n.id] = el('g', {}, circles);
     el('title', {}, g, `${n.id}: ${n.role}, риск ${n.score} из 100, ${n.level}`);
-    el('circle', {cx: x, cy: y, r: R, fill: color[n.level]}, g);
-    el('text', {x, y: y + 5, class: 'score'}, g, n.score);
+    el('rect', {x: x - HALF, y: y - h / 2, width: HALF * 2, height: h, rx: 9, fill: color[n.level]}, g);
+    el('text', {x, y: y + 6, class: 'score'}, g, n.score);
     if (n.side) {
       const left = n.side === 'left';
-      el('text', {x: x + (left ? -R - 9 : R + 9), y: y + 5, class: 'id', style: `text-anchor:${left ? 'end' : 'start'}`}, g, n.id);
+      el('text', {x: x + (left ? -HALF - 9 : HALF + 9), y: y + 5, class: 'id', style: `text-anchor:${left ? 'end' : 'start'}`}, g, n.id);
       continue;
     }
-    el('text', {x, y: y + R + 15, class: 'id halo'}, g, n.id);
-    el('text', {x, y: y + R + 30, class: 'role halo'}, g, n.role);
-    if (n.kept) el('text', {x, y: y + R + 45, class: 'kept halo'}, g, n.kept);
+    if (D.circle) {                                                       // подписи внутри круга
+      const dx = mid.x - x, side = Math.abs(dx) > 40 ? Math.sign(dx) : 0, tx = x + side * (HALF + 12);
+      const ty = side ? y : y + (mid.y > y ? HALF + 22 : -HALF - 30), style = `text-anchor:${side > 0 ? 'start' : side ? 'end' : 'middle'}`;
+      el('text', {x: tx, y: ty, class: 'id', style}, g, n.id);
+      el('text', {x: tx, y: ty + 17, class: 'role', style}, g, n.role);
+      continue;
+    }
+    el('text', {x, y: y + h / 2 + 18, class: 'id halo'}, g, n.id);
+    el('text', {x, y: y + h / 2 + 34, class: 'role halo'}, g, n.role);
+    if (n.kept) el('text', {x, y: y + h / 2 + 50, class: 'kept halo'}, g, n.kept);
   }
-  const taken = [...circles.querySelectorAll('circle, text')].map(e => {
+  const taken = [...circles.querySelectorAll('rect, text')].map(e => {
     const b = e.getBBox(), over = Math.max(0, 2 - b.x) - Math.max(0, b.x + b.width - W + 2);
     if (over) { e.setAttribute('x', +e.getAttribute('x') + over); return e.getBBox(); }      // роль не обрезаем краем
     return b;
   });
-  for (const p of parts) flat ? above(p) : onLine(p, taken);
+  for (const p of parts) D.circle ? outside(p, mid) : along(p, taken);
   parts.nodes = nodes;
   show(shown);
 }
 
-function above({e, path, label}) {
-  const p = path.getPointAtLength(path.getTotalLength() / 2);
-  el('text', {x: p.x, y: p.y - 10, class: 'sum'}, label, money(e.amount));
-  el('text', {x: p.x, y: p.y + 19, class: 'time'}, label, e.time);
+// Наконечник у конца потока показывает направление
+function arrow(path, w, line) {
+  const length = path.getTotalLength(), r = Math.min(9, Math.max(5, w * .3)), end = length - (D.circle ? 40 : 8);
+  const p = path.getPointAtLength(end), q = path.getPointAtLength(end - 4), turn = Math.atan2(p.y - q.y, p.x - q.x) * 180 / Math.PI;
+  return el('path', {d: `M${-r} ${-r}L0 0L${-r} ${r}`, fill: 'none', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    stroke: w > 11 ? 'var(--stage)' : 'var(--money)', transform: `translate(${p.x} ${p.y}) rotate(${turn})`}, line);
 }
 
-// Сумму ставим на линию там, где она не закрывает счета и другие суммы
-function onLine({e, path, label}, taken) {
-  const length = path.getTotalLength(), back = el('rect', {fill: '#fff'}, label), text = el('text', {}, label);
-  el('tspan', {class: 'sum'}, text, money(e.amount)); el('tspan', {class: 'time', dx: 6}, text, e.time);
+function outside({e, w, path, label}, mid) {
+  const half = path.getTotalLength() / 2, p = path.getPointAtLength(half), q = path.getPointAtLength(half + 2), right = p.x > mid.x;
+  let nx = p.y - q.y, ny = q.x - p.x;                                      // нормаль наружу
+  if (nx * (p.x - mid.x) + ny * (p.y - mid.y) < 0) { nx = -nx; ny = -ny; }
+  const size = Math.hypot(nx, ny), x = p.x + nx / size * (w / 2 + 14), y = p.y + ny / size * (w / 2 + 14) - (ny < 0 ? 10 : 0), style = `text-anchor:${right ? 'start' : 'end'}`;
+  el('text', {x, y, class: 'sum', style}, label, money(e.amount));
+  el('text', {x, y: y + 17, class: 'time', style}, label, e.time);
+}
+
+// Сумма лежит внутри толстого потока, а тонкий поток под ней прерывается
+function along({e, w, path, label}, taken) {
+  const length = path.getTotalLength(), inside = w >= 17, both = !inside || length > 230;
+  const back = inside ? null : el('rect', {fill: 'var(--stage)'}, label);
+  const y0 = path.getPointAtLength(0).y, y1 = path.getPointAtLength(length).y;
+  if (inside && !both && Math.abs(y1 - y0) > 20) {                          // короткий изгиб: сумма рядом, с внешней стороны
+    const out = fan(e) > 0, p = path.getPointAtLength(length * (out ? .74 : .26)), up = out ? y1 < y0 : y0 < y1;
+    const y = up ? p.y - w / 2 - 24 : p.y + w / 2 + 18;
+    el('text', {x: p.x, y, class: 'sum'}, label, money(e.amount));
+    el('text', {x: p.x, y: y + 16, class: 'time'}, label, e.time);
+    return;
+  }
+  const text = el('text', {class: inside ? 'in' : ''}, label);
+  el('tspan', {class: 'sum'}, text, money(e.amount));
+  if (both) el('tspan', {class: 'time', dx: 7}, text, e.time);
+  const under = both ? null : el('text', {class: 'time halo'}, label, e.time);
+  const near = length > 230 ? .24 : .3, order = [[near, near + .06, near + .12, .5], [.5, .45, .55, .4, .6], [.94 - near, .88 - near, .82 - near, .5]][fan(e) + 1];
   let best = null;
-  for (const f of [.5, .44, .56, .38, .62, .32, .68, .26, .74]) {
+  for (const f of order) {
     const p = path.getPointAtLength(length * f);
-    text.setAttribute('x', p.x); text.setAttribute('y', p.y + 4);
+    text.setAttribute('x', p.x); text.setAttribute('y', p.y + 4.5);
     const b = text.getBBox(), hit = taken.reduce((s, q) => s
       + Math.max(0, Math.min(b.x + b.width + 4, q.x + q.width) - Math.max(b.x - 4, q.x))
       * Math.max(0, Math.min(b.y + b.height, q.y + q.height) - Math.max(b.y, q.y)), 0);
     if (!best || hit < best.hit) best = {hit, p, b};
     if (!hit) break;
   }
-  text.setAttribute('x', best.p.x); text.setAttribute('y', best.p.y + 4);
-  for (const [k, v] of Object.entries({x: best.b.x - 4, y: best.b.y, width: best.b.width + 8, height: best.b.height})) back.setAttribute(k, v);
+  text.setAttribute('x', best.p.x); text.setAttribute('y', best.p.y + 4.5);
+  if (under) { under.setAttribute('x', best.p.x); under.setAttribute('y', best.p.y + w / 2 + 16); }
+  if (back) for (const [k, v] of Object.entries({x: best.b.x - 6, y: best.b.y, width: best.b.width + 12, height: best.b.height})) back.setAttribute(k, v);
   taken.push(best.b);
 }
 
@@ -143,27 +198,29 @@ async function start() {
   const id = ++run, wait = ms => new Promise(r => setTimeout(r, ms));
   play.textContent = 'Остановить';
   for (let k = 1; k <= D.edges.length && id === run; k++) {
+    const next = parts[k - 1].e.to, lit = +parts.nodes[next].style.opacity === 1 && k > 1 && parts.slice(0, k - 1).some(p => p.e.to === next || p.e.from === next);
     show(k);
-    if (!still) await move(parts[k - 1], id);
-    await wait(D.edges.length > 8 ? 120 : 420);
+    if (!still) await pour(parts[k - 1], id, lit ? null : parts.nodes[next]);
+    await wait(D.edges.length > 8 ? 90 : 350);
   }
   if (id === run) stop();
 }
 
-function move(p, id) {
-  const length = p.path.getTotalLength(), time = D.edges.length > 8 ? 420 : 800;
-  const dot = el('circle', {r: 7, fill: 'var(--high)', stroke: '#fff', 'stroke-width': 2}, svg);
-  p.label.style.opacity = 0;
-  p.path.removeAttribute('marker-end');
+// Поток наливается от счёта к счёту, и только потом загорается получатель
+function pour(p, id, target) {
+  const length = p.path.getTotalLength(), time = D.edges.length > 8 ? 420 : 900;
+  p.label.style.opacity = p.tip.style.opacity = 0;
+  if (target) target.style.opacity = .22;
   return new Promise(done => {
-    const from = performance.now();
+    const begin = performance.now();
     (function frame(t) {
-      const f = Math.min(1, Math.max(0, (t - from) / time)), q = p.path.getPointAtLength(length * f);
-      dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y);
-      p.path.style.strokeDasharray = `${length * f} ${length}`;
+      const f = Math.min(1, Math.max(0, (t - begin) / time)), soft = f * f * (3 - 2 * f);
+      p.path.style.strokeDasharray = `${length * soft} ${length + 1}`;
       if (f < 1 && id === run) return requestAnimationFrame(frame);
-      dot.remove(); p.path.style.strokeDasharray = ''; p.path.setAttribute('marker-end', 'url(#arrow)'); p.label.style.opacity = 1; done();
-    })(from);
+      p.path.style.strokeDasharray = ''; p.tip.style.opacity = 1;
+      if (id === run) { p.label.style.opacity = 1; if (target) target.style.opacity = 1; } else show(shown);
+      done();
+    })(begin);
   });
 }
 
@@ -184,5 +241,5 @@ let width = 0;
 new ResizeObserver(() => { if (document.body.clientWidth !== width) { width = document.body.clientWidth;
   if (play.textContent === 'Остановить') { stop(); shown = D.edges.length; }      // во время показа размер сменился: рисуем схему целиком
   draw(); } }).observe(document.body);
-document.fonts?.ready.then(draw);
+document.fonts?.ready.then(() => play.textContent === 'Остановить' || draw());
 }</script></body></html>

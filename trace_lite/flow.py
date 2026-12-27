@@ -43,10 +43,14 @@ def flow_html(a: Analysis, scheme: Scheme) -> tuple[str, int]:
                       "at": (row.timestamp - start).total_seconds(),
                       "after": duration(row.timestamp - start) if row.timestamp > start else "",
                       "shift": pair_seen[pair] - (pair_total[pair] + 1) / 2})
-    tallest = max(n * (50 if n > 4 else 108) for n in column)
-    height = 430 if circle else int(max(230, tallest + 40, 52 * pair_total.max() + 60))
+    tallest = max(n * (46 if n > 4 else 118) for n in column)
+    parallel = int(pair_total.max())
+    flat = not circle and parallel == 1 and column.max() == 1
+    # толщина самого большого потока: подпись с суммой должна поместиться внутри
+    thick = 30 if circle else 54 if flat else 21 * parallel if parallel > 1 else 120 if column.max() > 4 and len(edges) < 8 else 84
+    height = 430 if circle else int(max(200 if flat else 250, tallest + 40, 40 * parallel + 80))
     # «<» экранируем: названия счетов приходят из файла пользователя
-    data = json.dumps({"nodes": nodes, "edges": edges, "height": height}, ensure_ascii=False, default=float)
+    data = json.dumps({"nodes": nodes, "edges": edges, "height": height, "thick": thick, "circle": circle}, ensure_ascii=False, default=float)
     return TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", data.replace("<", "\\u003c")), height + 82
 
 
