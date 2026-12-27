@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#16181d;--soft:#5d626b;--line:#dcdcd8;--high:#c8281e;--mid:#a85f00;--low:#6d737d}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:14px/1.4 "Golos Text",system-ui,sans-serif}
+.box{overflow-x:auto}
+svg{display:block;min-width:620px}
+text{fill:var(--ink);font-size:13px;text-anchor:middle}
+.id{font-weight:600}.role,.kept{fill:var(--soft);font-size:12px}
+.sum{font-weight:600}.time{fill:var(--soft);font-weight:400}
+.halo{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+.score{fill:#fff;font-weight:700;font-size:14px}
+g{transition:opacity .25s}
+.bar{display:flex;align-items:center;gap:22px;height:74px;border-top:1px solid var(--line);padding:0 2px}
+button{font:600 14px "Golos Text",system-ui,sans-serif;color:#fff;background:var(--ink);border:0;border-radius:6px;height:38px;padding:0 16px;cursor:pointer;white-space:nowrap}
+button:hover{background:#33373f}
+:focus-visible{outline:2px solid #8a8f98;outline-offset:2px}
+.when{flex:1;min-width:0}
+output{display:block;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Шкала настоящего времени: одна отметка на каждый перевод */
+.time-line{position:relative;height:28px;margin:2px 8px 0;cursor:pointer;touch-action:none}
+.time-line::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;background:var(--line)}
+.time-line i{position:absolute;top:8px;width:2px;height:12px;margin-left:-1px;background:#b4b4ae}
+.time-line i.on{background:var(--ink)}
+.time-line b{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);transition:left .2s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="box"><svg id="flow" role="img" aria-label="Схема переводов между счетами"></svg></div>
+<div class="bar"><button id="play">Показать путь денег</button>
+<div class="when"><output id="now"></output><div class="time-line" id="step" role="slider" tabindex="0" aria-label="Перевод по времени" aria-valuemin="1"></div></div></div>
+<script>{
+const D = /*DATA*/null, NS = 'http://www.w3.org/2000/svg', R = 21;
+const svg = document.getElementById('flow'), play = document.getElementById('play'),
+      step = document.getElementById('step'), now = document.getElementById('now');
+const color = {'высокий': 'var(--high)', 'средний': 'var(--mid)', 'низкий': 'var(--low)'};
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const money = v => Math.round(v).toLocaleString('ru-RU') + ' ₸';
+let shown = D.edges.length, run = 0, parts = [];
+const last = D.edges[D.edges.length - 1].at || 1, place = e => e.at / last * 100 + '%';
+const ticks = D.edges.map(e => { const t = document.createElement('i'); t.style.left = place(e); step.append(t); return t; });
+const knob = document.createElement('b'); step.append(knob);
+
+function el(name, attrs, parent, text) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+
+function draw() {
+  const W = Math.max(620, document.body.clientWidth), H = D.height, at = {};
+  svg.replaceChildren();
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const mark = el('marker', {id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9,
+    markerUnits: 'userSpaceOnUse', orient: 'auto'}, el('defs', {}, svg));
+  el('path', {d: 'M0 0 10 5 0 10z', fill: '#16181d'}, mark);
+  const pad = s => D.nodes.some(n => n.side === s) ? 106 : 74, L = pad('left'), P = pad('right');
+  for (const n of D.nodes) at[n.id] = {x: L + n.x * (W - L - P), y: 10 + n.y * (H - 40)};
+  const lines = el('g', {}, svg), circles = el('g', {}, svg), labels = el('g', {}, svg), nodes = {};
+  const flat = D.nodes.every(n => n.y === D.nodes[0].y) && D.edges.every(e => !e.shift);
+  parts = D.edges.map(e => {
+    const a = at[e.from], b = at[e.to], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len, bend = e.shift * 84;
+    const c = {x: (a.x + b.x) / 2 + nx * bend, y: (a.y + b.y) / 2 + ny * bend};
+    const cut = (p, r) => { const l = Math.hypot(c.x - p.x, c.y - p.y) || 1;
+      return {x: p.x + (c.x - p.x) / l * r, y: p.y + (c.y - p.y) / l * r}; };
+    const s = cut(a, R + 3), t = cut(b, R + 5), line = el('g', {}, lines);
+    const path = el('path', {d: `M${s.x} ${s.y}Q${c.x} ${c.y} ${t.x} ${t.y}`, fill: 'none', stroke: '#16181d',
+      'stroke-width': 1.8, 'marker-end': 'url(#arrow)'}, line);
+    el('title', {}, path, `${e.id}: ${e.from} → ${e.to}, ${money(e.amount)}, ${e.date} ${e.time}`);
+    const label = el('g', {}, labels);
+    return {e, path, line, label};
+  });
+  for (const n of D.nodes) {
+    const {x, y} = at[n.id], g = nodes[n.id] = el('g', {}, circles);
+    el('title', {}, g, `${n.id}: ${n.role}, риск ${n.score} из 100, ${n.level}`);
+    el('circle', {cx: x, cy: y, r: R, fill: color[n.level]}, g);
+    el('text', {x, y: y + 5, class: 'score'}, g, n.score);
+    if (n.side) {
+      const left = n.side === 'left';
+      el('text', {x: x + (left ? -R - 9 : R + 9), y: y + 5, class: 'id', style: `text-anchor:${left ? 'end' : 'start'}`}, g, n.id);
+      continue;
+    }
+    el('text', {x, y: y + R + 15, class: 'id halo'}, g, n.id);
+    el('text', {x, y: y + R + 30, class: 'role halo'}, g, n.role);
+    if (n.kept) el('text', {x, y: y + R + 45, class: 'kept halo'}, g, n.kept);
+  }
+  const taken = [...circles.querySelectorAll('circle, text')].map(e => {
+    const b = e.getBBox(), over = Math.max(0, 2 - b.x) - Math.max(0, b.x + b.width - W + 2);
+    if (over) { e.setAttribute('x', +e.getAttribute('x') + over); return e.getBBox(); }      // роль не обрезаем краем
+    return b;
+  });
+  for (const p of parts) flat ? above(p) : onLine(p, taken);
+  parts.nodes = nodes;
+  show(shown);
+}
+
+function above({e, path, label}) {
+  const p = path.getPointAtLength(path.getTotalLength() / 2);
+  el('text', {x: p.x, y: p.y - 10, class: 'sum'}, label, money(e.amount));
+  el('text', {x: p.x, y: p.y + 19, class: 'time'}, label, e.time);
+}
+
+// Сумму ставим на линию там, где она не закрывает счета и другие суммы
+function onLine({e, path, label}, taken) {
+  const length = path.getTotalLength(), back = el('rect', {fill: '#fff'}, label), text = el('text', {}, label);
+  el('tspan', {class: 'sum'}, text, money(e.amount)); el('tspan', {class: 'time', dx: 6}, text, e.time);
+  let best = null;
+  for (const f of [.5, .44, .56, .38, .62, .32, .68, .26, .74]) {
+    const p = path.getPointAtLength(length * f);
+    text.setAttribute('x', p.x); text.setAttribute('y', p.y + 4);
+    const b = text.getBBox(), hit = taken.reduce((s, q) => s
+      + Math.max(0, Math.min(b.x + b.width + 4, q.x + q.width) - Math.max(b.x - 4, q.x))
+      * Math.max(0, Math.min(b.y + b.height, q.y + q.height) - Math.max(b.y, q.y)), 0);
+    if (!best || hit < best.hit) best = {hit, p, b};
+    if (!hit) break;
+  }
+  text.setAttribute('x', best.p.x); text.setAttribute('y', best.p.y + 4);
+  for (const [k, v] of Object.entries({x: best.b.x - 4, y: best.b.y, width: best.b.width + 8, height: best.b.height})) back.setAttribute(k, v);
+  taken.push(best.b);
+}
+
+function show(k) {
+  shown = k;
+  const live = new Set([D.edges[0].from]);
+  parts.forEach((p, i) => {
+    const on = i < k;
+    p.line.style.opacity = p.label.style.opacity = on ? 1 : 0;
+    if (on) { live.add(p.e.from); live.add(p.e.to); }
+  });
+  for (const id in parts.nodes) parts.nodes[id].style.opacity = live.has(id) ? 1 : .22;
+  const e = D.edges[k - 1];
+  ticks.forEach((t, i) => t.classList.toggle('on', i < k));
+  knob.style.left = place(e);
+  step.setAttribute('aria-valuenow', k);
+  step.ariaValueText = now.textContent = `Перевод ${k} из ${D.edges.length}: ${e.date} в ${e.time}` + (e.after ? `, через ${e.after} после первого` : '');
+}
+
+async function start() {
+  const id = ++run, wait = ms => new Promise(r => setTimeout(r, ms));
+  play.textContent = 'Остановить';
+  for (let k = 1; k <= D.edges.length && id === run; k++) {
+    show(k);
+    if (!still) await move(parts[k - 1], id);
+    await wait(D.edges.length > 8 ? 120 : 420);
+  }
+  if (id === run) stop();
+}
+
+function move(p, id) {
+  const length = p.path.getTotalLength(), time = D.edges.length > 8 ? 420 : 800;
+  const dot = el('circle', {r: 7, fill: 'var(--high)', stroke: '#fff', 'stroke-width': 2}, svg);
+  p.label.style.opacity = 0;
+  p.path.removeAttribute('marker-end');
+  return new Promise(done => {
+    const from = performance.now();
+    (function frame(t) {
+      const f = Math.min(1, Math.max(0, (t - from) / time)), q = p.path.getPointAtLength(length * f);
+      dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y);
+      p.path.style.strokeDasharray = `${length * f} ${length}`;
+      if (f < 1 && id === run) return requestAnimationFrame(frame);
+      dot.remove(); p.path.style.strokeDasharray = ''; p.path.setAttribute('marker-end', 'url(#arrow)'); p.label.style.opacity = 1; done();
+    })(from);
+  });
+}
+
+function stop() { run++; play.textContent = 'Показать путь денег'; }
+play.onclick = () => play.textContent === 'Остановить' ? (stop(), show(D.edges.length)) : start();
+step.setAttribute('aria-valuemax', D.edges.length);
+const jump = k => { stop(); show(Math.min(D.edges.length, Math.max(1, k))); };
+// Указатель «прилипает» к ближайшему переводу
+const nearest = x => { const b = step.getBoundingClientRect(), t = (x - b.x) / b.width * last;
+  return D.edges.reduce((k, e, i) => Math.abs(e.at - t) <= Math.abs(D.edges[k].at - t) ? i : k, 0) + 1; };
+step.onpointerdown = e => { step.setPointerCapture(e.pointerId); jump(nearest(e.clientX)); };
+step.onpointermove = e => { if (step.hasPointerCapture(e.pointerId)) jump(nearest(e.clientX)); };
+step.onkeydown = e => {
+  const k = {ArrowRight: shown + 1, ArrowUp: shown + 1, ArrowLeft: shown - 1, ArrowDown: shown - 1, Home: 1, End: D.edges.length}[e.key];
+  if (k !== undefined) { e.preventDefault(); jump(k); }
+};
+let width = 0;
+new ResizeObserver(() => { if (document.body.clientWidth !== width) { width = document.body.clientWidth;
+  if (play.textContent === 'Остановить') { stop(); shown = D.edges.length; }      // во время показа размер сменился: рисуем схему целиком
+  draw(); } }).observe(document.body);
+document.fonts?.ready.then(draw);
+}</script></body></html>

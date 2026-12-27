@@ -5,7 +5,9 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from trace_lite.config import CONTEXT_ONLY, REQUIRED_COLUMNS
-from trace_lite.graph import account_figure, scheme_figure
+from trace_lite.cases import CHECKS, headline
+from trace_lite.flow import flow_html
+from trace_lite.graph import account_figure
 from trace_lite.loader import CsvError, load_csv
 from trace_lite.scoring import NO_RISK, analyze
 from trace_lite.synthetic import generate
@@ -64,7 +66,9 @@ def test_all_scheme_kinds_found(demo):
 
 def test_every_graph_can_be_drawn(demo):
     for scheme in demo.schemes:
-        assert scheme_figure(demo, scheme).data
+        html, height = flow_html(demo, scheme)
+        assert height > 200 and all(tx_id in html for tx_id in scheme.tx_ids)
+        assert scheme.kind in CHECKS and headline(scheme)
     for account in demo.accounts["account"]:
         assert account_figure(demo, account, 2, False)[0].data
 
@@ -84,7 +88,7 @@ def test_quality_on_new_data():
     assert len(flagged & truth) / len(truth) > 0.9 and len(flagged - truth) <= 3
 
 
-@pytest.mark.parametrize("page", ["Данные", "Риски", "Граф"])
+@pytest.mark.parametrize("page", ["Дела", "Операции", "Счета", "Данные"])
 def test_pages_open_without_errors(page):
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
     app.session_state["page"] = page
@@ -96,3 +100,30 @@ def test_bad_upload_shows_message_and_app_survives():
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.file_uploader[0].upload("bad.csv", b"a,b\n1,2\n", "text/csv").run()
     assert not app.exception and "Не хватает колонок" in app.error[0].value
+
+
+def test_case_status_survives_page_change():
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    app.selectbox(key="status_Дело 1").select("Проверяю").run()
+    app.radio(key="page").set_value("Данные").run()
+    app.radio(key="page").set_value("Дела").run()
+    assert not app.exception and app.selectbox(key="status_Дело 1").value == "Проверяю"
+
+
+def test_account_names_cannot_inject_html():
+    raw = f"{HEAD}\n" + "\n".join(
+        f"T{i},2026-11-01 10:{i * 10:02}:00,{a},{b},{900000 - i * 9000},web,Актобе,9"
+        for i, (a, b) in enumerate([("A", "<script>x"), ("<script>x", "C"), ("C", "D")]))
+    raw += "".join(f"\nN{i},2026-11-02 12:{i}:00,E,F,5000,card,Актобе,500" for i in range(10, 25))   # обычные операции
+    result = analyze(load_csv(raw.encode()).data)
+    assert result.schemes and "<script>x" not in flow_html(result, result.schemes[0])[0]
+
+
+def test_new_file_resets_old_decisions():
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    app.selectbox(key="status_Дело 1").select("Проверяю").run()
+    own = (ROOT / "data" / "transactions.csv").read_text(encoding="utf-8").strip().rsplit("\n", 1)[0]   # без последней строки
+    app.file_uploader[0].upload("own.csv", own.encode(), "text/csv").run()
+    assert not app.exception and app.selectbox(key="status_Дело 1").value == "Новое"
+    app.radio(key="page").set_value("Данные").run()
+    assert "999" in [m.value for m in app.metric]

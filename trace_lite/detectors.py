@@ -45,7 +45,7 @@ def money(value: float) -> str:
 
 def duration(delta: pd.Timedelta) -> str:
     minutes = max(1, round(delta.total_seconds() / 60))
-    return f"{minutes} мин" if minutes < 90 else f"{minutes / 60:.1f} ч".replace(".", ",")
+    return f"{minutes} мин" if minutes < 90 else f"{minutes / 60:.1f} ч".replace(".0", "").replace(".", ",")
 
 
 def times(value: float) -> str:
@@ -165,7 +165,7 @@ def detect_structuring(df, found):
                 found.add(ids, "structuring", c.W_STRUCTURING,
                           f"{len(part)} переводов одному получателю чуть ниже {money(limit)}, всего {money(total)}")
                 found.schemes.append(Scheme("Дробление суммы", ids,
-                    {sender: "дробит суммы", receiver: "получает раздробленные суммы"}, total,
+                    {sender: "дробит суммы", receiver: "получатель частей"}, total,
                     f"{len(part)} переводов чуть ниже {money(limit)}"))
 
 

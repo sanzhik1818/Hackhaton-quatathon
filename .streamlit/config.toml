@@ -1,6 +1,28 @@
 [theme]
 base = "light"
-primaryColor = "#1f5f8b"
+primaryColor = "#16181d"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f4f2"
+textColor = "#16181d"
+borderColor = "#dcdcd8"
+redColor = "#c8281e"
+orangeColor = "#a85f00"
+font = "'Golos Text':https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap, sans-serif"
+headingFontWeights = [700, 700, 600]
+headingFontSizes = ["32px", "20px", "17px"]
+metricValueFontSize = "26px"
+metricValueFontWeight = 700
+baseRadius = "6px"
+paddingTop = "2.2rem"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#f4f4f2"
+
+[theme.sidebar]
+backgroundColor = "#f4f4f2"
+secondaryBackgroundColor = "#ffffff"
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

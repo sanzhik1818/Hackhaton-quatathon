@@ -1,0 +1,29 @@
+/* Красный только для риска. Всё остальное чёрное, белое и серое. */
+.stMainBlockContainer { max-width: 1440px; padding-inline: clamp(1rem, 3vw, 3rem); }
+[data-testid="stSidebarHeader"] { height: 2.4rem; }
+h1 { line-height: 1.12 !important; letter-spacing: -0.01em; text-wrap: balance; }
+
+li { text-wrap: pretty; }
+
+/* Навигация слева вместо кружков */
+.stSidebar .stRadio, .stSidebar [data-testid="stElementContainer"]:has(.stRadio), .stSidebar [role="radiogroup"] { width: 100%; }
+.stSidebar [data-testid="stRadioGroup"] > div { width: 100%; }
+.stSidebar [role="radiogroup"] { gap: 2px; }
+.stSidebar [role="radiogroup"] label { width: 100%; padding: 9px 12px; border-radius: 6px; }
+.stSidebar [role="radiogroup"] label > div > div:first-child { display: none; }
+.stSidebar [role="radiogroup"] label:hover { background: #e8e8e4; }
+.stSidebar [role="radiogroup"] label:has(input:checked) { background: #16181d; }
+.stSidebar [role="radiogroup"] label:has(input:checked) p { color: #fff; font-weight: 600; }
+.stSidebar [role="radiogroup"] label:has(input:focus-visible) { outline: 2px solid #8a8f98; outline-offset: 2px; }
+
+/* Список дел */
+.st-key-case_list button { justify-content: flex-start; text-align: left; padding: 10px 14px; border-color: transparent; }
+.st-key-case_list button > div { justify-content: flex-start; width: 100%; }
+.st-key-case_list button p { text-align: left; line-height: 1.4; }
+.st-key-case_list button[kind="secondary"]:hover { background: #f4f4f2; color: #16181d; }
+.st-key-case_list { gap: 4px !important; }
+
+/* Загрузка файла по-русски */
+[data-testid="stFileUploaderDropzoneInstructions"] { display: none; }
+[data-testid="stFileUploaderDropzone"] button p { font-size: 0; }
+[data-testid="stFileUploaderDropzone"] button p::after { content: "Выбрать CSV"; font-size: 15px; }
