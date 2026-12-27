@@ -28,6 +28,8 @@ streamlit run app.py
 | Проверить точность на синтетических данных | `python evaluate.py` |
 | Запустить тесты | `pip install -r requirements-dev.txt`, затем `pytest` |
 
+Описание проекта на 5 страницах: [docs/TRACE-Lite.pdf](docs/TRACE-Lite.pdf).
+
 ## Что умеет
 
 - **Данные.** Проверяет колонки, даты и суммы. Строки с ошибками пропускает и сообщает о них.

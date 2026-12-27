@@ -146,7 +146,7 @@ function outside({e, w, path, label}, mid) {
 }
 
 // Сумма лежит внутри толстого потока, а тонкий поток под ней прерывается
-function along({e, w, path, label}, taken) {
+function along({e, w, path, tip, label}, taken) {
   const length = path.getTotalLength(), inside = w >= 17, both = !inside || length > 230;
   const back = inside ? null : el('rect', {fill: 'var(--stage)'}, label);
   const y0 = path.getPointAtLength(0).y, y1 = path.getPointAtLength(length).y;
@@ -161,7 +161,10 @@ function along({e, w, path, label}, taken) {
   el('tspan', {class: 'sum'}, text, money(e.amount));
   if (both) el('tspan', {class: 'time', dx: 7}, text, e.time);
   const under = both ? null : el('text', {class: 'time halo'}, label, e.time);
-  const near = length > 230 ? .24 : .3, order = [[near, near + .06, near + .12, .5], [.5, .45, .55, .4, .6], [.94 - near, .88 - near, .82 - near, .5]][fan(e) + 1];
+  const room = length - text.getBBox().width;                               // в узком потоке стрелка не мешает сумме
+  if (inside && room < 32) tip.setAttribute('display', 'none');
+  const centre = inside && room >= 32 && room < 90 ? .5 - 9 / length : .5;
+  const near = length > 230 ? .24 : .3, order = inside && room < 90 ? [centre] : [[near, near + .06, near + .12, .5], [centre, .45, .55, .4, .6], [.94 - near, .88 - near, .82 - near, .5]][fan(e) + 1];
   let best = null;
   for (const f of order) {
     const p = path.getPointAtLength(length * f);
