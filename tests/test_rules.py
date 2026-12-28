@@ -11,7 +11,8 @@ from trace_lite.loader import load_csv
 from trace_lite.quality import measure
 from trace_lite.scoring import analyze
 
-DEMO = (Path(__file__).parent.parent / "data" / "transactions.csv").read_bytes()
+DATA = Path(__file__).parent.parent / "data"
+DEMO, EXAMPLE = (DATA / "transactions.csv").read_bytes(), (DATA / "labeled_example.csv").read_bytes()
 USUAL = [tx(24 * day + 12, "X", "SHOP", 3000 + day, "card") for day in range(5)]
 
 
@@ -51,6 +52,36 @@ def test_quality_on_hard_data():
 def test_quiet_month_has_no_chains(seed):
     result = analyze(load_csv(to_csv(generate(seed, schemes=False)))[0])
     assert not [c for c in result["cases"] if c["rule"] in ("chain", "round_trip", "split")]
+
+
+# ---------- Возможный пострадавший: деньги забрали у него, сам он схему не ведёт ----------
+
+def chain(start, *accounts):
+    return [tx(start + i / 3, a, b, 400_000 - 10_000 * i) for i, (a, b) in enumerate(zip(accounts, accounts[1:]))]
+
+
+def test_first_in_chain_is_a_possible_victim():
+    accounts = check(USUAL + chain(150, "X", "M1", "M2", "M3", "END"))["accounts"]
+    assert accounts["X"]["victim"] and accounts["X"]["level"] == "medium"  # сумма намного выше обычной, но это его деньги
+    assert all(accounts[a]["level"] == "high" and not accounts[a]["victim"] for a in ("M1", "M2", "M3", "END"))
+
+
+def test_member_of_another_scheme_is_not_a_victim():
+    accounts = check(USUAL + chain(150, "X", "M1", "M2", "END") + chain(200, "Y", "X", "M4", "END2"))["accounts"]
+    assert accounts["X"]["level"] == "high" and not accounts["X"]["victim"]
+
+
+@pytest.mark.parametrize("raw", [DEMO, EXAMPLE, *(to_csv(generate_hard(seed)) for seed in range(4))],
+                         ids=["demo", "example", *(f"hard{seed}" for seed in range(4))])
+def test_possible_victims_are_never_red(raw):
+    result = analyze(load_csv(raw).transactions)
+    victims = [a for a in result["accounts"].values() if a["victim"]]
+    assert victims and all(a["score"] <= 60 and "high" not in a["colors"] for a in victims)
+    for case in result["cases"]:
+        for account, role in case["roles"].items():
+            if role["name"] == "источник" and result["accounts"][account]["level"] == "high":
+                others = [c for c in result["cases"] if c["id"] != case["id"] and account in c["roles"]]
+                assert others, f"{account} красный только потому, что деньги ушли с него"
 
 
 # ---------- Повторы одного счёта: раньше находилась только первая схема ----------
