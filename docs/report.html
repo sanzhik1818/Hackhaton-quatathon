@@ -3,21 +3,21 @@
 <style>
 @page { size: A4; margin: 14mm 16mm; }
 * { box-sizing: border-box; }
-body { margin: 0; font: 10pt/1.42 "Segoe UI", system-ui, sans-serif; color: #161616; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 10pt/1.42 "Segoe UI", system-ui, sans-serif; color: #14203c; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 h1 { font: 700 31pt/1 Bahnschrift, "Segoe UI", sans-serif; margin: 0 0 5pt; } h1 span { font-weight: 300; }
 p, li { break-inside: avoid; }
 h2 { font-size: 14.5pt; margin: 11pt 0 4pt; break-after: avoid; } h3 { font-size: 11pt; margin: 9pt 0 3pt; break-after: avoid; }
 p { margin: 0 0 5pt; } ul, ol { margin: 0 0 5pt; padding-left: 15pt; } li { margin: 1.8pt 0; }
 .lead { font-size: 12.4pt; margin-bottom: 8pt; } .new { break-before: page; margin-top: 0; }
 table { border-collapse: collapse; width: 100%; margin: 3pt 0 7pt; } tr { break-inside: avoid; }
-th { background: #161616; color: #fff; } th, td { border-bottom: 1px solid #ddd; padding: 3.6pt 6pt; text-align: left; vertical-align: top; }
-img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px solid #ccc; border-radius: 6px; }
-.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10pt; margin: 8pt 0 10pt; } .numbers div { border-top: 4px solid #161616; padding-top: 4pt; }
-.numbers b { display: block; font: 600 22pt/1.1 Bahnschrift, "Segoe UI", sans-serif; } .numbers span { font-size: 9pt; color: #555; }
+th { background: #14203c; color: #fff; } th, td { border-bottom: 1px solid #dbe2ee; padding: 3.6pt 6pt; text-align: left; vertical-align: top; }
+img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px solid #cbd4e3; border-radius: 6px; }
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10pt; margin: 8pt 0 10pt; } .numbers div { border-top: 4px solid #14203c; padding-top: 4pt; }
+.numbers b { display: block; font: 600 22pt/1.1 Bahnschrift, "Segoe UI", sans-serif; } .numbers span { font-size: 9pt; color: #5b6780; }
 .sign { display: grid; grid-template-columns: 1fr 1.05fr; gap: 14pt; align-items: center; break-inside: avoid; margin-bottom: 5pt; } .sign img { width: 100%; max-height: 46mm; object-fit: contain; }
-.own { font-weight: 700; } .tag { display: inline-block; padding: 0 5pt; border: 1px solid #161616; border-radius: 4pt; font-size: 8pt; font-weight: 600; }
-.box { padding: 6pt 9pt; border-radius: 6pt; margin: 0 0 5pt; break-inside: avoid; } .red { background: #fdeeee; } .yellow { background: #fff7dc; } .green { background: #eaf6ee; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; } code { font: 9pt Consolas, monospace; } small { color: #555; }
+.own { font-weight: 700; } .tag { display: inline-block; padding: 0 5pt; border: 1px solid #14203c; border-radius: 4pt; font-size: 8pt; font-weight: 600; }
+.box { padding: 6pt 9pt; border-radius: 6pt; margin: 0 0 5pt; break-inside: avoid; } .red { background: #fdeff0; } .yellow { background: #fff6e0; } .green { background: #e8f6f0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; } code { font: 9pt Consolas, monospace; } small { color: #5b6780; }
 </style></head><body>
 
 <h1>TRACE <span>Lite</span></h1>
@@ -37,7 +37,7 @@ img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px sol
 <li>Связанные операции собираются в случай с понятным названием: «683 000 ₸ прошли через 4 счёта».</li>
 <li>Аналитик выбирает случай, смотрит путь денег по шагам и принимает решение. Решение и заметка попадают в отчёт.</li></ol>
 <img class="frame" src="img/screen.png" alt="Рабочий стол TRACE Lite: список случаев, путь денег и решение">
-<p><small>Экран чёрно-белый, цвет несёт только смысл: красный важно, жёлтый предупреждение, зелёный спокойно. Чем толще полоса, тем больше сумма. Python, Flask, NetworkX, интерфейс на HTML и JavaScript, работает без интернета.</small></p>
+<p><small>У каждого цвета один смысл: синий можно нажать, красный важно, жёлтый предупреждение, зелёный спокойно. Чем толще полоса, тем больше сумма. Python, Flask, NetworkX, интерфейс на HTML и JavaScript, работает без интернета.</small></p>
 
 <h2 class="new">Признаки риска и находки в демо-файле</h2>
 <table><tr><th style="width:33%">Признак</th><th>Почему подозрителен</th><th style="width:36%">Что нашли</th></tr>
@@ -72,7 +72,7 @@ img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px sol
 <div class="box yellow"><b>Что мы не знаем.</b> Правила и генератор написала одна команда, поэтому на чужих данных результат может быть хуже. Точность на демо-файле неизвестна: ответы есть только у жюри.</div>
 <h2>Бонусы</h2>
 <div class="sign"><div><ul><li><b>Группы.</b> Случаи с общими счетами собираются в сеть: вокруг ACC0188 их 9.</li>
-<li><b>«Объясни этот счёт».</b> Справка-черновик со ссылками на операции. Текст может писать Gemini: он видит только посчитанные признаки и не меняет оценку. Без ключа работает шаблон.</li>
+<li><b>«Объясни этот счёт».</b> Справка-черновик со ссылками на операции. Её может писать Gemini, без ключа работает шаблон.</li>
 <li><b>Отчёт</b> по счёту, случаю или группе: CSV для Excel и PDF с рисунком, решением и заметкой.</li>
 <li><b>Метрики.</b> Если в файле есть правильные ответы, программа показывает precision, recall, ложные тревоги и пропуски.</li></ul></div><img src="img/group.png" alt="Группа из 28 счетов вокруг ACC0188"></div>
 
@@ -86,6 +86,7 @@ img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px sol
 <p><small>Примеры с суммами и процентами взяты из файла labeled_example.csv, его можно открыть на странице «Данные».</small></p>
 <h2>Этика</h2>
 <ul><li>Оценка подсказывает, что проверить, и не доказывает вину. Эта подпись всегда видна внизу экрана.</li>
+<li>Тот, у кого могли украсть деньги, подписан «возможно, пострадавший» и не бывает красным. Красные только участники схемы.</li>
 <li>Кнопки блокировки нет. Есть «Отметить для проверки», «Передать коллеге» и «Обычная операция».</li>
 <li>В каждом случае зелёным написано возможное обычное объяснение.</li>
 <li>Город, возраст счёта и канал сами по себе высокий риск не дают, это проверяет тест.</li>
