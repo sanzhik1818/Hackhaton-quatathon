@@ -1,106 +1,102 @@
-"""Граф связей одного счёта: счета как узлы, переводы как стрелки."""
-from __future__ import annotations
-
-import math
-
+"""Граф связей на NetworkX: счета — узлы, переводы — стрелки."""
 import networkx as nx
-import pandas as pd
-import plotly.graph_objects as go
 
-from .detectors import money
-from .scoring import Analysis
+from .scoring import HIGH, MEDIUM, level
+from .words import plural
 
-STAGE, MONEY = "#00463c", "#e6f5c8"                         # те же цвета, что в flow.html
-COLORS = {"высокий": "#ff7a63", "средний": "#f3bd57", "низкий": "#9fbfb5"}
-MAX_NODES = 45
+NEAR, FAR, ALL = 6, 5, 16  # сколько соседей показываем по отдельности: рядом, на втором шаге, по кнопке «все»
 
 
-def account_figure(a: Analysis, account: str, steps: int, only_risky: bool) -> tuple[go.Figure, int]:
-    """Счёт и его соседи на 1–2 шага. Второе значение: сколько счетов не поместилось."""
-    tx = a.transactions
-    if only_risky:
-        tx = tx[tx["risk_score"] >= 40]
-    risk = a.accounts.set_index("account")["risk_score"]
-    ring, hidden, seen = {account: 0}, 0, {account}
-    frontier = [account]
-    for step in range(1, steps + 1):
-        # через магазин проходят все подряд, такие связи ничего не объясняют
-        base = [x for x in frontier if x == account or x not in a.merchants]
-        touch = tx[tx["sender_account"].isin(base) | tx["receiver_account"].isin(base)]
-        new = sorted((set(touch["sender_account"]) | set(touch["receiver_account"])) - seen,
-                     key=lambda x: (-risk[x], x))
-        free = MAX_NODES - len(ring)
-        hidden += max(0, len(new) - free)
-        frontier = new[:free]
-        seen |= set(new)
-        ring |= {x: step for x in frontier}
-    part = tx[tx["sender_account"].isin(ring) & tx["receiver_account"].isin(ring)]
-    return _draw(a, part, _rings(part, ring), center=account), hidden
+def build(result):
+    graph = nx.DiGraph()
+    for t in result["transactions"]:
+        if not graph.has_edge(t["from"], t["to"]):
+            graph.add_edge(t["from"], t["to"], tx=[], amount=0, risk=0)
+        edge = graph[t["from"]][t["to"]]
+        edge["tx"].append(t["id"])
+        edge["amount"] += t["amount"]
+        edge["risk"] = max(edge["risk"], t["score"])
+    return graph
 
 
-def _rings(part: pd.DataFrame, ring: dict[str, int]) -> dict:
-    g = nx.Graph(list(zip(part["sender_account"], part["receiver_account"])))
-    pos, angle = {}, {}
-    for step in range(max(ring.values(), default=0) + 1):
-        nodes = [n for n, s in ring.items() if s == step]
-        if step == 2:                                      # соседей ставим рядом с их связями
-            nodes.sort(key=lambda n: min((angle[p] for p in g.neighbors(n) if ring.get(p) == 1), default=0)
-                       if n in g else 0)
-        for i, node in enumerate(nodes):
-            angle[node] = 2 * math.pi * i / max(1, len(nodes))
-            pos[node] = (step * math.sin(angle[node]), step * math.cos(angle[node]))
-    return pos
+def neighborhood(graph, accounts, center, hops, everyone=False):
+    """Картинка связей счёта на 1–2 шага, понятная без подготовки.
 
+    Рискованные соседи показаны по отдельности, обычные собраны в одну строку.
+    Колонка меньше нуля: деньги пришли, больше нуля: ушли."""
+    nodes, links, hidden = [{"key": "0", "id": center, "column": 0}], [], 0
 
-def _draw(a: Analysis, part: pd.DataFrame, pos: dict, center: str) -> go.Figure:
-    info = a.accounts.set_index("account")
-    fig = go.Figure()
-    pairs = part.groupby(["sender_account", "receiver_account"]).agg(
-        total=("amount", "sum"), n=("amount", "size"), risk=("level", lambda s: _worst(s)),
-        first=("timestamp", "min"), ids=("transaction_id", lambda s: ", ".join(s.head(4))))
-    labels = len(pairs) <= 14
-    mid_x, mid_y, hover, arrows, sums, names = [], [], [], [], [], []
-    for (src, dst), e in pairs.iterrows():
-        (x0, y0), (x1, y1) = pos[src], pos[dst]
-        arrows.append(dict(x=x1, y=y1, ax=x0, ay=y0, xref="x", yref="y", axref="x", ayref="y",
-                           showarrow=True, arrowhead=2, arrowsize=1.1, standoff=20, startstandoff=18,
-                           arrowwidth=2.4 if e.risk == "высокий" else 1.2, arrowcolor=MONEY,
-                           opacity=0.9 if e.risk != "низкий" else 0.45, text=""))
-        mx, my = x0 * 0.45 + x1 * 0.55, y0 * 0.45 + y1 * 0.55
-        mid_x.append(mx)
-        mid_y.append(my)
-        hover.append(f"<b>{src} → {dst}</b><br>{money(e.total)}, переводов: {e.n}"
-                     f"<br>первый: {e['first']:%d.%m %H:%M}<br>{e.ids}")
-        if labels:
-            sums.append(dict(x=mx, y=my, text=money(e.total), showarrow=False, yshift=11,
-                               font=dict(size=12, color="white"), bgcolor=STAGE))
-    fig.add_scatter(x=mid_x, y=mid_y, mode="markers", marker=dict(size=16, opacity=0), hovertext=hover,
-                    hoverinfo="text", showlegend=False)
-    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
-    tallest = pd.Series(xs).round(3).value_counts().max()
-    for level in COLORS:
-        nodes = [n for n in pos if info.at[n, "level"] == level]
-        if not nodes:
+    def connect(side, near, far, edges):
+        """near ближе к центру, far дальше от него."""
+        links.append({"from": far if side < 0 else near, "to": near if side < 0 else far,
+                      "amount": sum(e["amount"] for e in edges), "tx": [i for e in edges for i in e["tx"]],
+                      "hot": any(e["risk"] >= MEDIUM for e in edges)})
+
+    for side in (-1, 1):
+        def around(account):
+            edges = graph.in_edges(account, data=True) if side < 0 else graph.out_edges(account, data=True)
+            found = [(a if side < 0 else b, edge) for a, b, edge in edges if a != b]
+            return sorted(found, key=lambda x: (-x[1]["risk"], -accounts[x[0]]["score"], -x[1]["amount"], x[0]))
+
+        first = around(center)
+        risky = [x for x in first if x[1]["risk"] >= MEDIUM or accounts[x[0]]["score"] >= MEDIUM]
+        shown = first[:ALL] if everyone else risky[:NEAR]
+        for other, edge in shown:
+            nodes.append({"key": f"{side}:{other}", "id": other, "column": side})
+            connect(side, "0", f"{side}:{other}", [edge])
+        rest = first[ALL:] if everyone else [x for x in first if x not in shown]
+        for kind in ("account", "shop"):
+            pack = [(other, edge) for other, edge in rest if accounts[other]["shop"] == (kind == "shop")]
+            if pack:
+                nodes.append({"key": f"{side}:{kind}", "id": None, "kind": kind, "column": side, "count": len(pack),
+                              "risky": sum(accounts[other]["score"] >= MEDIUM for other, _ in pack)})
+                connect(side, "0", f"{side}:{kind}", [edge for _, edge in pack])
+        if hops < 2:
             continue
-        role = info["role"]
-        names += [dict(x=pos[n][0], y=pos[n][1], yshift=-30 if n == center else 23 if pos[n][1] > 0.01 else -23, text=f"<b>{n}</b>" if n == center else n,
-                       showarrow=False, font=dict(size=12, color="white"), bgcolor=STAGE, borderpad=0) for n in nodes]
-        fig.add_scatter(
-            x=[pos[n][0] for n in nodes], y=[pos[n][1] for n in nodes], mode="markers+text",
-            text=[f"<b>{info.at[n, 'risk_score']}</b>" for n in nodes], textposition="middle center",
-            textfont=dict(size=12, color="#1d1206"), name=f"{level} риск",
-            marker=dict(size=[42 if n == center else 30 for n in nodes], color=COLORS[level], opacity=1, line=dict(width=0)),
-            hovertext=[f"<b>{n}</b><br>{role[n]}<br>риск {info.at[n, 'risk_score']}<br>"
-                       + "<br>".join(info.at[n, "reasons"]) for n in nodes], hoverinfo="text")
-    pad = 0.45
-    fig.update_xaxes(visible=False, range=[min(xs) - pad, max(xs) + pad])
-    fig.update_yaxes(visible=False, range=[min(ys) - pad - 0.15, max(ys) + pad])
-    fig.update_layout(annotations=arrows + sums + names,            # одним списком: по одной очень медленно
-                      height=max(360 if tallest == 1 else 480, min(900, 62 * int(tallest) + 120)), margin=dict(l=8, r=8, t=8, b=8),
-                      plot_bgcolor=STAGE, paper_bgcolor=STAGE, font=dict(color="white", family="Golos Text, sans-serif"),
-                      legend=dict(orientation="h", y=1.04, x=0, font=dict(color="white", size=13)), hoverlabel=dict(align="left", bgcolor="white", font=dict(color="#10201c")))
-    return fig
+        # На втором шаге идём только по подозрительным переводам, остальные счета лишь считаем
+        seen, others = {}, set()
+        for near, _ in shown:
+            for other, edge in around(near):
+                key = f"{2 * side}:{other}"
+                if edge["risk"] < MEDIUM or (key not in seen and len(seen) == FAR):
+                    others.add(other)
+                    continue
+                if key not in seen:
+                    seen[key] = other
+                    nodes.append({"key": key, "id": other, "column": 2 * side})
+                connect(side, f"{side}:{near}", key, [edge])
+        hidden += len(others - set(seen.values()) - {center})
+    return {"center": center, "nodes": nodes, "links": links, "hidden": hidden}
 
 
-def _worst(levels: pd.Series) -> str:
-    return next((x for x in COLORS if (levels == x).any()), "низкий")
+def groups(result):
+    """Поиск сообществ: счета, связанные рискованными операциями, попадают в одну группу.
+
+    Общий магазин счета не связывает: в нём платят все. Показываем только группы,
+    где сошлись хотя бы два случая."""
+    shops = {a for a, info in result["accounts"].items() if info["shop"]}
+    risky = nx.Graph()
+    amounts = {}
+    for t in result["transactions"]:
+        if t["score"] >= HIGH:
+            risky.add_edges_from([(t["from"], t["to"])] if t["to"] not in shops else [(t["from"], t["from"])])
+            amounts[t["id"]] = t["amount"]
+    cases = [(c, set(c["accounts"]) - shops) for c in result["cases"] if c["level"] == "high"]
+    found = []
+    for members in nx.connected_components(risky):
+        inside = [c for c, accounts in cases if accounts and accounts <= members]
+        if len(inside) < 2:
+            continue
+        shared = {}
+        for case in inside:
+            for account in set(case["accounts"]) - shops:
+                shared[account] = shared.get(account, 0) + 1
+        links = sorted((a for a, count in shared.items() if count > 1), key=lambda a: (-shared[a], a))
+        tx = sorted({i for c in inside for i in c["tx"]})
+        score = max(c["score"] for c in inside)
+        found.append({
+            "id": f"group-{links[0]}", "title": f"{plural(len(inside), 'случай', 'случая', 'случаев')} вокруг {links[0]}", "score": score, "level": level(score),
+            "accounts": sorted(members), "cases": [c["id"] for c in inside], "links": links, "tx": tx,
+            "amount": sum(amounts.get(i, 0) for i in tx),
+        })
+    return sorted(found, key=lambda g: (-len(g["cases"]), -g["amount"]))

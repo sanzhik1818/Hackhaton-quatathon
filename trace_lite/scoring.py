@@ -1,96 +1,122 @@
-"""Складывает сигналы в оценку от 0 до 100 для операций и счетов."""
-from __future__ import annotations
+"""Складывает находки правил в оценку 0–100 для операций, счетов и схем."""
+from . import rules
+from .words import money
 
-from dataclasses import dataclass
-
-import pandas as pd
-
-from . import config as c
-from .detectors import Findings, Scheme, run_all
-
-NO_RISK = "заметных признаков риска нет"
+HIGH, MEDIUM = 70, 40
+WEAK_LIMIT = 35  # слабые сигналы без схемы не поднимают риск выше низкого
+NOTHING = "признаков риска не найдено"
 
 
-@dataclass
-class Analysis:
-    transactions: pd.DataFrame
-    accounts: pd.DataFrame
-    schemes: list[Scheme]
-    merchants: set[str]
+def level(score):
+    return "high" if score >= HIGH else "medium" if score >= MEDIUM else "low"
 
 
-def level(score: float) -> str:
-    return "высокий" if score >= c.HIGH_FROM else "средний" if score >= c.MEDIUM_FROM else "низкий"
+def weak_signals(t, found):
+    """Сигналы, которые сами по себе ничего не доказывают.
+
+    found — правила, которые уже сработали: ту же причину второй раз не называем."""
+    if t.time.hour < 6 and "night" not in found:
+        yield 10, f"операция ночью, в {t.time:%H:%M}"
+    if t.age < 30:
+        yield (20 if t.amount >= 100_000 else 10), f"новый счёт, открыт {t.age} дн. назад"
+    if t.amount >= 500_000 and "amount" not in found:
+        yield 5, f"крупная сумма, {money(t.amount)}"
 
 
-def combine(weights) -> int:
-    """Каждый признак закрывает долю оставшегося сомнения: 0,5 и 0,5 дают 75, а не 100."""
-    doubt = 1.0
-    for w in weights:
-        doubt *= 1 - w
-    return round(100 * (1 - doubt))
+def reason(points, text, good=False):
+    """Причина и её цвет на экране: high — важно, medium — предупреждение, low — хорошо."""
+    return points, text, "low" if good else "high" if points >= HIGH else "medium"
 
 
-def analyze(df: pd.DataFrame) -> Analysis:
-    found = run_all(df)
-    tx = _score_transactions(df, found)
-    return Analysis(tx, _score_accounts(tx, found), found.schemes, found.merchants)
+def combine(parts):
+    """Самая сильная причина считается целиком, каждая следующая добавляет четверть своих баллов."""
+    parts = sorted(dict.fromkeys(parts), key=lambda part: -part[0])
+    if not parts:
+        return 0, [NOTHING], ["low"]
+    score = parts[0][0] + sum(points for points, *_ in parts[1:]) / 4
+    return min(100, round(score)), [text for _, text, _ in parts[:3]], [color for *_, color in parts[:3]]
 
 
-def _score_transactions(df, found: Findings) -> pd.DataFrame:
-    by_tx: dict[str, dict] = {}
-    for s in found.signals:                               # один код учитываем один раз, самый сильный
-        best = by_tx.setdefault(s.tx_id, {})
-        if s.code not in best or s.weight > best[s.code].weight:
-            best[s.code] = s
-    for best in by_tx.values():                           # сумму не считаем дважды
-        if "travel_amount" in best and "amount" in best:
-            del best[min("travel_amount", "amount", key=lambda k: best[k].weight)]
-    scores, reasons, codes = [], [], []
-    for tx_id in df["transaction_id"]:
-        signals = sorted(by_tx.get(tx_id, {}).values(), key=lambda s: -s.weight)
-        score = combine(s.weight for s in signals)
-        if {s.code for s in signals if s.weight > 0} <= c.CONTEXT_ONLY:
-            score = min(score, c.HIGH_FROM - 1)
-        scores.append(score)
-        reasons.append([s.reason for s in signals[:3]] or [NO_RISK])
-        codes.append([s.code for s in signals])
-    out = df.assign(risk_score=scores, reasons=reasons, codes=codes)
-    out["level"] = out["risk_score"].map(level)
-    case_of = {t: s.id for s in reversed(found.schemes) for t in s.tx_ids}
-    out["scheme"] = [case_of.get(t, "") for t in out["transaction_id"]]
-    return out
+def also(finding, parts, weak):
+    """Что ещё настораживает в операциях случая, кроме самой схемы: две самые сильные причины."""
+    others = {}
+    for t in finding.steps:
+        for rule, part in parts[t.id] + [("weak", part) for part in weak[t.id]]:
+            if rule != finding.rule:
+                others.setdefault(part[1], (part[0], f"{t.sender}: {part[1]}", part[2]))
+    return sorted(others.values(), key=lambda part: -part[0])[:2]
 
 
-def _score_accounts(tx, found: Findings) -> pd.DataFrame:
-    roles: dict[str, list[tuple[float, str, str]]] = {}
-    for scheme in found.schemes:
-        for account, role in scheme.roles.items():
-            if account not in found.merchants:
-                roles.setdefault(account, []).append(
-                    (c.ROLE_WEIGHTS[role], role, f"{role}: {scheme.kind.lower()}, {scheme.note} ({scheme.id})"))
-    solo = tx[(tx["risk_score"] >= c.HIGH_FROM) & (tx["scheme"] == "")]
-    for row in solo.itertuples():                         # отдельные аномалии вне схем
-        roles.setdefault(row.sender_account, []).append(
-            (c.ROLE_WEIGHTS["возможный пострадавший"], "возможный пострадавший", f"{row.transaction_id}: {row.reasons[0]}"))
-        if row.receiver_account not in found.merchants:
-            roles.setdefault(row.receiver_account, []).append(
-                (c.ROLE_WEIGHTS["получатель необычной суммы"], "получатель необычной суммы",
-                 f"получил {row.transaction_id}, необычную для отправителя сумму"))
+def without_repeats(findings):
+    """Одна и та же операция не должна попадать в похожие схемы дважды."""
+    special = {t.id for f in findings if f.rule in ("round_trip", "split") for t in f.steps}
+    findings = [f for f in findings if f.rule != "chain" or special.isdisjoint(t.id for t in f.steps)]
+    strong = {t.id for f in findings if f.points >= HIGH for t in f.steps}
+    return [f for f in findings if f.points >= HIGH or strong.isdisjoint(t.id for t in f.steps)]
 
-    out_sum, in_sum = tx.groupby("sender_account")["amount"].sum(), tx.groupby("receiver_account")["amount"].sum()
-    count = pd.concat([tx["sender_account"], tx["receiver_account"]]).value_counts()
+
+def analyze(transactions):
+    ledger = rules.Ledger(transactions)
+    findings = without_repeats([f for rule in rules.SCHEMES for f in rule(ledger)])
+    notes = rules.explained(ledger)
+    in_scheme = {t.id for f in findings if f.rule != "amount" for t in f.steps}
+
+    parts, account_parts, cases, tx_cases, account_cases = {}, {}, [], {}, {}
+    for f in findings:
+        case_id = f"{f.rule}-{f.steps[0].id}"
+        shown = f.rule != "amount" or f.steps[0].id not in in_scheme  # иначе операция уже видна в схеме
+        for t in f.steps:
+            parts.setdefault(t.id, []).append((f.rule, reason(f.points, f.reasons[t.id])))
+            if shown:
+                tx_cases.setdefault(t.id, []).append(case_id)
+        # Самое показательное для счёта: что он отправил, а если не отправлял, что получил
+        telling = {t.receiver: t.id for t in f.steps} | {t.sender: t.id for t in f.steps}
+        for account, role in f.roles.items():
+            why = f.reasons[telling[account]]
+            account_parts.setdefault(account, []).append(reason(role.points, f"{role.name}: {why}"))
+        if shown:
+            cases.append((case_id, f))
+            for account in {a for t in f.steps for a in (t.sender, t.receiver)}:
+                account_cases.setdefault(account, []).append(case_id)
+
+    weak = {t.id: [reason(*signal) for signal in weak_signals(t, {rule for rule, _ in parts.get(t.id, ())})]
+            for t in transactions}
     rows = []
-    for account in sorted(count.index):
-        items = sorted(roles.get(account, []), reverse=True)
-        score = combine(w for w, *_ in items) if items else 5
-        if items and {role for _, role, _ in items} <= c.PASSIVE_ROLES:
-            score = min(score, c.HIGH_FROM - 1)
-        role = items[0][1] if items else "магазин или сервис" if account in found.merchants else "обычный счёт"
-        why = [text for *_, text in items[:3]] or [
-            "много разных покупателей, деньги дальше не пересылает" if account in found.merchants else NO_RISK]
-        rows.append((account, score, level(score), role, int(count[account]),
-                     in_sum.get(account, 0.0), out_sum.get(account, 0.0), why))
-    return (pd.DataFrame(rows, columns=["account", "risk_score", "level", "role", "tx_count",
-                                        "received", "sent", "reasons"])
-            .sort_values(["risk_score", "received"], ascending=False).reset_index(drop=True))
+    for t in transactions:
+        if t.id in parts:
+            score, reasons, colors = combine([part for _, part in parts[t.id]] + weak[t.id])
+        else:
+            score, reasons, colors = combine(weak[t.id] + ([reason(*notes[t.id], good=True)] if t.id in notes else []))
+            score = min(score, WEAK_LIMIT)
+        rows.append({
+            "id": t.id, "time": t.time.isoformat(" ", "seconds"), "from": t.sender, "to": t.receiver,
+            "amount": t.amount, "channel": t.channel, "city": t.city, "age": t.age,
+            "score": score, "level": level(score), "reasons": reasons, "colors": colors,
+            "cases": tx_cases.get(t.id, []),
+        })
+    scores = {row["id"]: row["score"] for row in rows}
+
+    accounts = {}
+    for account in sorted(ledger.sent.keys() | ledger.received.keys()):
+        score, reasons, colors = combine(account_parts.get(account, []))
+        sent, got = ledger.sent.get(account, []), ledger.received.get(account, [])
+        accounts[account] = {
+            "id": account, "score": score, "level": level(score), "reasons": reasons, "colors": colors,
+            "cases": account_cases.get(account, []), "shop": account in ledger.shops, "count": len(sent) + len(got),
+            "sent": rules.total(sent), "received": rules.total(got),
+        }
+
+    schemes = []
+    for case_id, f in cases:
+        score, more = max(scores[t.id] for t in f.steps), also(f, parts, weak)
+        schemes.append({
+            "id": case_id, "rule": f.rule, "own": f.rule in rules.OWN, "title": f.title, "summary": f.summary,
+            "score": score, "level": level(score), "amount": f.amount,
+            "start": f.steps[0].time.isoformat(" ", "seconds"), "tx": [t.id for t in f.steps], "path": f.path,
+            "related": [t.id for t in f.related], "note": f.note,
+            "reasons": [text for _, text, _ in more], "colors": [color for *_, color in more],
+            "accounts": sorted({a for t in f.steps for a in (t.sender, t.receiver)}),
+            "roles": {account: {"name": role.name, "note": role.note} for account, role in f.roles.items()},
+        })
+    schemes.sort(key=lambda c: (-c["score"], -c["amount"], c["id"]))
+    return {"transactions": rows, "accounts": accounts, "cases": schemes}
