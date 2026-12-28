@@ -29,6 +29,7 @@ def facts(result, account):
     return {
         "account": account, "score": info["score"], "reasons": info["reasons"], "operations": info["count"],
         "received": info["received"], "sent": info["sent"],
+        "owner": f"возможно, пострадавший: {info['victim']}" if info["victim"] else "",
         "schemes": [{"rule": c["rule"], "name": GUIDE[c["rule"]]["name"], "summary": c["summary"],
                      "role": c["roles"].get(account, {}).get("name", "участник")} for c in cases],
         "transactions": [{k: t[k] for k in ("id", "time", "from", "to", "amount", "score", "reasons")}
@@ -41,6 +42,8 @@ def template(data):
              f"получено {money(data['received'])}, отправлено {money(data['sent'])}."]
     if not data["transactions"]:
         return lines[0] + "\nОпераций со средним или высоким риском нет, в первую очередь проверять не нужно."
+    if data["owner"]:
+        lines.append(f"Владелец счёта, {data['owner']}. Сначала поговорите с ним.")
     for scheme in data["schemes"][:3]:
         lines.append(f"{scheme['name']}, роль счёта: {scheme['role']}. {scheme['summary']}")
     if not data["schemes"]:

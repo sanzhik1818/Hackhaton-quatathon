@@ -1,7 +1,7 @@
 // Рисунки, понятные без подготовки. Чем толще полоса, тем больше сумма.
 // Идею потока денег предложил Санжар.
 // Ширину рисунок получает от страницы, а высоту выбирает сам, поэтому подписи всегда крупные.
-import { LEVEL, day, esc, link, money, number, plural, state } from "./common.js";
+import { LEVEL, VICTIM, day, esc, link, money, number, plural, state } from "./common.js";
 import { startOf } from "./player.js";
 
 const BOX = 46, GAP = 3;  // сторона квадрата счёта и просвет между полосами
@@ -20,12 +20,12 @@ function setAppear(nodes, links) {
 function drawNode(n, labels) {
   const shape = `<rect x="${n.x - BOX / 2}" y="${n.y - n.h / 2}" width="${BOX}" height="${n.h}" rx="10"/>${text("in", n.x, n.y + 6, n.id ? n.score : "+" + n.count)}`;
   if (!n.id) return `<g class="node pack" role="button" tabindex="0" data-appear="${n.appear}"><title>Показать эти счета по отдельности</title>${shape}${labels}</g>`;
-  return `<a class="node ${n.level} ${n.quiet ? "quiet" : ""}" href="${esc(link("account", n.id))}" data-appear="${n.appear}" aria-label="Счёт ${esc(n.id)}, ${LEVEL[n.level]}, ${n.score} из 100">
-    <title>${esc(n.id)}: ${LEVEL[n.level]}, ${n.score} из 100. ${esc(state.data.accounts[n.id].reasons[0])}</title>${shape}${labels}</a>`;
+  return `<a class="node ${n.level} ${n.quiet ? "quiet" : ""}" href="${esc(link("account", n.id))}" data-appear="${n.appear}" aria-label="Счёт ${esc(n.id)}, ${LEVEL[n.level]}, ${n.score} из 100${n.victim ? `, ${VICTIM}` : ""}">
+    <title>${esc(n.id)}: ${LEVEL[n.level]}, ${n.score} из 100${n.victim ? `, ${VICTIM}` : ""}. ${esc(state.data.accounts[n.id].reasons[0])}</title>${shape}${labels}</a>`;
 }
 
 function drawBand(l, path, width, tip, labels) {
-  return `<g class="band ${l.hot ? "hot" : ""} ${l.dim ? "dim" : ""}" data-step="${l.step}">
+  return `<g class="band ${l.hot ? "hot" : ""} ${l.dim ? "dim" : ""}" data-step="${l.step}" style="--i:${l.step}">
     <title>${esc(l.title)}: ${money(l.amount)}${l.tx.length > 1 ? `, ${plural(l.tx.length, "перевод", "перевода", "переводов")}` : ""}</title>
     <path class="line" pathLength="1" d="${path}" stroke-width="${width}"/>${tip}${labels}</g>`;
 }
@@ -46,10 +46,11 @@ export function drawFlow({ nodes, links, compact }, W) {
   setAppear(nodes, links);
   const by = Object.fromEntries(nodes.map(n => [n.key, n])), narrow = W < 540;
   const layers = [...new Set(nodes.map(n => n.column))].sort((a, b) => a - b).map(c => nodes.filter(n => n.column === c)), last = layers.length - 1;
+  const victim = n => !n.victim ? [] : compact && !narrow ? [VICTIM] : VICTIM.split(" ");  // рядом с соседями подпись в две строки
   const into = n => links.filter(l => l.to === n.key), from = n => links.filter(l => l.from === n.key);
   // Самый большой поток получает фиксированную толщину, остальные рисуем в той же пропорции
   const row = layers.every(l => l.length === 1) && links.length < nodes.length;
-  const scale = (row ? 76 : 120) / Math.max(...nodes.map(n => Math.max(sum(into(n)), sum(from(n)))));
+  const scale = (row ? 76 : compact ? 96 : 120) / Math.max(...nodes.map(n => Math.max(sum(into(n)), sum(from(n)))));
   const thick = l => Math.max(3, l.amount * scale), stack = list => list.reduce((h, l) => h + thick(l), GAP * (list.length - 1));
   if (narrow && row && last > 2) return drawDown(nodes, links, l => thick(l) / 2, W);
 
@@ -61,9 +62,9 @@ export function drawFlow({ nodes, links, compact }, W) {
   const space = i => long[i] ? 6 : aside[i] ? 9 : crowd[i] || compact ? 27 : 56, height = i => layers[i].reduce((h, n) => h + n.h, space(i) * (layers[i].length - 1));
   // Все колонки стоят по одной линии, сверху и снизу оставляем место для подписей
   const above = Math.max(...layers.map((_, i) => height(i) / 2 + (aside[i] ? 6 : 26))) + (compact ? 28 : 0);
-  const below = Math.max(...layers.map((_, i) => height(i) / 2 + (aside[i] ? 6 : crowd[i] || compact ? 26 : 62)));
+  const below = Math.max(...layers.map((l, i) => height(i) / 2 + (aside[i] ? 6 : crowd[i] || (compact && l[0].sum) ? 26 : l.some(n => victim(n).length > 1) ? 92 : 62)));
   const spare = Math.max(0, 200 - above - below) / 2, middle = above + spare, H = above + below + 2 * spare;
-  const labelWidth = n => long[n.layer] || short(n) ? textWidth(`${nodeName(n)}  ${details(n)}`) : Math.max(textWidth(nodeName(n)), textWidth(aside[n.layer] ? details(n) : n.role || ""));
+  const labelWidth = n => long[n.layer] || short(n) ? textWidth(`${nodeName(n)}  ${details(n)}`) : Math.max(textWidth(nodeName(n)), textWidth(aside[n.layer] ? details(n) : n.role || ""), ...(aside[n.layer] ? [] : victim(n).map(textWidth)));
   const margin = i => (aside[i] ? BOX / 2 + 22 : 0) + Math.max(44, ...layers[i].map(n => labelWidth(n) / (aside[i] ? 1 : 2) + 6));
   const left = margin(0), right = margin(last);
   W = Math.max(W, left + right + last * (compact ? 104 : 92));  // если не хватает ширины, рисунок уменьшается целиком
@@ -103,7 +104,7 @@ export function drawFlow({ nodes, links, compact }, W) {
     if (aside[i]) return drawNode(n, text(`id ${side}`, x, n.y - 1, nodeName(n)) + text(`soft ${side}`, x, n.y + 14, details(n)));
     if (short(n)) return drawNode(n, line("small", n.x, under + 16));
     const bent = !compact && ins.concat(outs).some(isBent) && ins.length < 2 && outs.length < 2;
-    const lines = [n.id ? n.role : packRole(n), bent && !(narrow && n.kept) ? (ins.length && outs.length ? `${number(ins[0].amount)} → ${money(outs[0].amount)}` : details(n)) : n.kept].filter(Boolean);
+    const lines = [n.id ? n.role : packRole(n), ...victim(n), bent && !(narrow && n.kept) ? (ins.length && outs.length ? `${number(ins[0].amount)} → ${money(outs[0].amount)}` : details(n)) : n.kept].filter(Boolean);
     return drawNode(n, text("id", n.x, under + 18, nodeName(n)) + lines.map((words, k) => text("soft", n.x, under + 34 + 15 * k, words)).join(""));
   });
   const heads = compact ? layers.map(l => text("column", l[0].x, 14, HEADS[l[0].column])).join("") : "";
@@ -117,7 +118,7 @@ function drawDown(nodes, links, thick, W) {
   nodes.forEach((n, i) => { n.x = x; n.y = y(i); n.h = BOX; });
   const bands = links.map((l, i) => drawBand(l, `M${x} ${y(i)}V${y(i + 1)}`, thick(l), arrow(x, y(i) + step / 2, thick(l), 90),
     text("sum start", x + 34, y(i) + step / 2 + 5, money(l.amount)) + text("soft start", x + 46 + textWidth(money(l.amount)), y(i) + step / 2 + 5, l.when)));
-  const boxes = nodes.map(n => drawNode(n, text("id start", x + 34, n.y - 2, nodeName(n)) + text("soft start", x + 34, n.y + 15, [n.role, n.kept].filter(Boolean).join(", "))));
+  const boxes = nodes.map(n => drawNode(n, text("id start", x + 34, n.y - 2, nodeName(n)) + text("soft start", x + 34, n.y + 15, [n.role, n.victim && VICTIM, n.kept].filter(Boolean).join(", "))));
   return picture(W, y(nodes.length - 1) + 32, "Путь денег сверху вниз", bands.join("") + boxes.join(""));
 }
 

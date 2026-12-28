@@ -13,7 +13,7 @@ export async function showGraph() {
   $("#options").hidden = $("#graph-more").hidden = kind !== "account";
   let picture;
   if (kind === "account") {
-    const path = `/api/files/${state.data.id}/graph?hops=${state.hops}&all=${Number(state.everyone)}&account=${encodeURIComponent(id)}`;
+    const path = `api/files/${state.data.id}/graph?hops=${state.hops}&all=${Number(state.everyone)}&account=${encodeURIComponent(id)}`;
     const answer = await api(path);
     if (mine !== turn) return;  // пока сервер отвечал, открыли другой объект
     const model = accountModel(answer);
@@ -40,7 +40,7 @@ export function render() {
 // Одна фраза над рисунком: что на нём видно и как это понимать
 function explainPicture(account, { nodes }, hidden) {
   const hot = state.data.transactions.filter(t => (t.from === account.id || t.to === account.id) && t.score >= 40).length, words = [];
-  words.push(hot ? `Чёрные переводы подозрительны, их ${hot} из ${account.count}.` : "Всё спокойно: подозрительных переводов нет.");
+  words.push(hot ? `Тёмные переводы подозрительны, их ${hot} из ${account.count}.` : "Всё спокойно: подозрительных переводов нет.");
   if (nodes.some(n => n.quiet && n.level !== "low")) words.push(hot ? "В рамке соседи со своим риском." : "В рамке соседи, у которых риск из-за других переводов.");
   if (hidden) words.push(`Дальше скрыто обычных счетов: ${hidden}.`);
   const color = !hot ? "low" : account.level === "high" ? "high" : "medium", box = $("#graph-more");
@@ -53,7 +53,7 @@ function explainPicture(account, { nodes }, hidden) {
 const byTime = (a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id);
 const inOrder = ids => ids.map(i => state.tx[i]).sort(byTime);
 const clock = t => t.time.slice(11, 16), moment = t => `${day(t.time)}, ${clock(t)}`;
-const node = (id, more) => ({ key: id, id, score: state.data.accounts[id].score, level: state.data.accounts[id].level, ...more });
+const node = (id, more) => ({ key: id, id, score: state.data.accounts[id].score, level: state.data.accounts[id].level, victim: Boolean(state.data.accounts[id].victim), ...more });
 const band = (t, step, more) => ({ from: t.from, to: t.to, amount: t.amount, tx: [t.id], step, hot: t.score >= 40, when: clock(t), title: `${t.id}, ${t.from} → ${t.to}`, ...more });
 const transfer = t => ({ rows: [t.id], text: `${moment(t)}: ${t.from} отправил ${money(t.amount)} на ${t.to}.` });
 
@@ -128,7 +128,7 @@ function network(g, cases, W) {
   for (const t of g.tx.map(i => state.tx[i]).sort(byTime)) if (names.includes(t.from) && names.includes(t.to) && t.from !== t.to && !pairs.has(t.from + "\n" + t.to)) pairs.set(t.from + "\n" + t.to, t);
   const edges = [...pairs.values()], place = spread(names, edges, W / H, shared.size);
   const xs = names.map(a => place[a][0]), ys = names.map(a => place[a][1]);
-  const x = Math.min(...xs) - 60, y = Math.min(...ys) - 40, w = Math.max(...xs) - x + 60, h = Math.max(...ys) - y + 56;
+  const side = W < 540 ? 84 : 60, x = Math.min(...xs) - side, y = Math.min(...ys) - 40, w = Math.max(...xs) - x + side, h = Math.max(...ys) - y + 56;
   const small = Math.max(1, w / W), size = a => (shared.has(a) ? 21 : 9) * Math.min(1.5, small);  // на узком экране делаем счета крупнее
   const lines = edges.map(t => {
     const [ax, ay] = place[t.from], [bx, by] = place[t.to], d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d, end = size(t.to) + 9;

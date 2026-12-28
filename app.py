@@ -9,7 +9,7 @@ from collections import OrderedDict
 from pathlib import Path
 from threading import Timer
 
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from export_results import results_csv
@@ -67,7 +67,7 @@ def failed(error):
 
 @app.get("/")
 def index():
-    return app.send_static_file("index.html")
+    return send_file(ROOT / "index.html")
 
 
 def full(file):

@@ -4,6 +4,7 @@ from .words import money
 
 HIGH, MEDIUM = 70, 40
 WEAK_LIMIT = 35  # слабые сигналы без схемы не поднимают риск выше низкого
+VICTIM_LIMIT = 60  # возможный пострадавший не бывает красным: он не участник схемы
 NOTHING = "признаков риска не найдено"
 
 
@@ -37,6 +38,13 @@ def combine(parts):
     return min(100, round(score)), [text for _, text, _ in parts[:3]], [color for *_, color in parts[:3]]
 
 
+def possible_victim(roles):
+    """Как владелец счёта мог пострадать. Пусто, если счёт и сам заметно участвует в схеме."""
+    if any(role.points >= HIGH and not role.victim for role in roles):
+        return ""
+    return next((role.victim for role in sorted(roles, key=lambda role: -role.points) if role.victim), "")
+
+
 def also(finding, parts, weak):
     """Что ещё настораживает в операциях случая, кроме самой схемы: две самые сильные причины."""
     others = {}
@@ -61,7 +69,7 @@ def analyze(transactions):
     notes = rules.explained(ledger)
     in_scheme = {t.id for f in findings if f.rule != "amount" for t in f.steps}
 
-    parts, account_parts, cases, tx_cases, account_cases = {}, {}, [], {}, {}
+    parts, account_roles, cases, tx_cases, account_cases = {}, {}, [], {}, {}
     for f in findings:
         case_id = f"{f.rule}-{f.steps[0].id}"
         shown = f.rule != "amount" or f.steps[0].id not in in_scheme  # иначе операция уже видна в схеме
@@ -73,7 +81,7 @@ def analyze(transactions):
         telling = {t.receiver: t.id for t in f.steps} | {t.sender: t.id for t in f.steps}
         for account, role in f.roles.items():
             why = f.reasons[telling[account]]
-            account_parts.setdefault(account, []).append(reason(role.points, f"{role.name}: {why}"))
+            account_roles.setdefault(account, []).append((role, f"{role.name}: {why}"))
         if shown:
             cases.append((case_id, f))
             for account in {a for t in f.steps for a in (t.sender, t.receiver)}:
@@ -98,11 +106,15 @@ def analyze(transactions):
 
     accounts = {}
     for account in sorted(ledger.sent.keys() | ledger.received.keys()):
-        score, reasons, colors = combine(account_parts.get(account, []))
+        roles = account_roles.get(account, [])
+        victim = possible_victim([role for role, _ in roles])
+        limit = VICTIM_LIMIT if victim else 100
+        score, reasons, colors = combine([reason(min(role.points, limit), why) for role, why in roles])
+        score = min(score, limit)
         sent, got = ledger.sent.get(account, []), ledger.received.get(account, [])
         accounts[account] = {
             "id": account, "score": score, "level": level(score), "reasons": reasons, "colors": colors,
-            "cases": account_cases.get(account, []), "shop": account in ledger.shops, "count": len(sent) + len(got),
+            "victim": victim, "cases": account_cases.get(account, []), "shop": account in ledger.shops, "count": len(sent) + len(got),
             "sent": rules.total(sent), "received": rules.total(got),
         }
 

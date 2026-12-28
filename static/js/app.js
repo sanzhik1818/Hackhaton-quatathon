@@ -1,9 +1,10 @@
 // Запуск, загрузка файлов и переходы между объектами.
-import { $, $$, api, find, link, message, money, number, plural, state } from "./common.js";
+import { $, $$, api, appear, find, link, message, money, number, plural, state } from "./common.js";
 import { decide, drawCard, explain } from "./card.js";
 import { render, showGraph } from "./graph.js";
 import { finish, listen, toggle } from "./player.js";
 import { drawQueue, highlight, openList, prepareQueue, refreshChip } from "./queue.js";
+import { connect, download, inBrowser } from "./server.js";
 import { drawStory, titleOf } from "./story.js";
 import { drawChecks, drawTable, skippedCount, skippedText } from "./table.js";
 
@@ -28,7 +29,7 @@ function start(data, keepPlace = false) {
   const skipped = skippedCount();
   $("#check").className = `chip ${skipped ? "warning" : "fine"}`;
   $("#check").textContent = skipped ? `! Пропущено строк: ${skipped}` : "✓ Ошибок нет";
-  $("#results").href = `/api/files/${data.id}/results.csv`;
+  $("#results").href = `api/files/${data.id}/results.csv`;
   prepareQueue(); openList(data.cases.length ? "case" : "tx"); drawTable(); drawChecks();
   if (keepPlace && opened()) return show();
   const best = data.cases[0] || [...data.transactions].sort((a, b) => b.score - a.score)[0];
@@ -37,7 +38,7 @@ function start(data, keepPlace = false) {
 }
 
 async function openFile(id, keepPlace) {
-  try { start(await api(`/api/files/${id}`), keepPlace); }
+  try { start(await api(`api/files/${id}`), keepPlace); }
   catch (error) {
     if (error.code !== 404 || id === "demo") return message(error.message);
     await openFile("demo");
@@ -52,7 +53,7 @@ async function upload(file) {
   $("#upload").classList.add("busy"); $("#file").disabled = true;
   message("Считаю риск…", "wait");
   try {
-    const data = await api("/api/files", { method: "POST", body });
+    const data = await api("api/files", { method: "POST", body });
     start(data);
     const found = `${plural(data.transactions.length, "операция", "операции", "операций")}, случаев для проверки: ${data.cases.length}`, skipped = skippedCount();
     message(skipped ? `Файл загружен, но ${plural(skipped, "строка пропущена", "строки пропущены", "строк пропущено")}. ${skippedText()}` : `Файл проверен, ошибок нет: ${found}.`, skipped ? "medium" : "low");
@@ -62,6 +63,7 @@ async function upload(file) {
 
 // ---- Переходы ----
 function opened() {
+  if (!state.data) return null;  // файл ещё загружается
   const [, kind, id] = location.hash.match(/^#(\w+)\/(.+)$/) || [];
   let name;
   try { name = decodeURIComponent(id); } catch { return null; }
@@ -70,7 +72,7 @@ function opened() {
 
 function show() {
   const next = opened();
-  if (!next || !state.data) return;
+  if (!next) return;
   const key = next.kind + "/" + next.id, returned = trail.at(-2)?.key === key;
   if (returned) trail.pop();
   const object = find(next.kind, next.id);
@@ -78,8 +80,9 @@ function show() {
   state.current = { ...next, object }; state.everyone = false;
   openPage(page); page = "desk";
   highlight(); drawStory(trail.at(-2)?.title); drawCard();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) for (const box of $$("#graph-title, #graph-note, #story, .info"))
-    box.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
+  appear($$("#graph-title, #graph-note, #story"));
+  appear($$(".risk, .kind, .signals > .signal, #card .info > section"));
+  appear($$(".risk b"), 0, "scale(.5)");
   showGraph().catch(error => message(error.message));
   if (innerWidth <= 900 && trail.length > 1) $(".canvas").scrollIntoView({ behavior: "smooth" });  // на телефоне рисунок ниже списка
 }
@@ -87,7 +90,7 @@ function show() {
 function openPage(name) {
   $$("[data-page]").forEach(b => b.dataset.page === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   $("#desk").hidden = name !== "desk"; $("#table").hidden = name !== "table";
-  if (name !== "desk") finish();
+  if (name !== "desk") { finish(); appear($$("#checks > *, .table-tools, #table .scroll")); }
 }
 
 // ---- События ----
@@ -135,4 +138,12 @@ addEventListener("dragleave", event => { if (withFile(event) && --dragged <= 0) 
 addEventListener("dragover", event => withFile(event) && event.preventDefault());
 addEventListener("drop", event => { if (withFile(event)) { event.preventDefault(); dragged = 0; $("#drop").hidden = true; upload(event.dataTransfer.files[0]); } });
 
-openFile(remember.get() || "demo", true);
+// На GitHub Pages сервера нет: Python запускается в браузере, а файлы для скачивания собирает страница
+if (inBrowser) {
+  $("#boot").hidden = false;
+  connect((text, part) => { $("#boot-text").textContent = text; $("#boot i").style.width = `${part}%`; });
+  const save = (event, path, options) => { event.preventDefault(); download(path, options).catch(error => message(error.message)); };
+  document.addEventListener("click", event => { const file = event.target.closest("a[download]"); if (file) save(event, file.getAttribute("href")); });
+  document.addEventListener("submit", event => save(event, event.target.getAttribute("action"), { method: "POST", body: new FormData(event.target) }));
+}
+openFile(remember.get() || "demo", true).finally(() => { $("#boot").hidden = true; });

@@ -1,5 +1,5 @@
 // Правая колонка: насколько это опасно, почему, решение аналитика и отчёт.
-import { $, $$, CHANNEL, LEVEL, STATUS, api, capital, decisions, esc, link, message, plural, signal, state } from "./common.js";
+import { $, $$, CHANNEL, LEVEL, STATUS, VICTIM, api, appear, capital, decisions, esc, link, message, plural, signal, state } from "./common.js";
 
 const CASES = ["случай", "случая", "случаев"];
 const lower = text => text[0].toLowerCase() + text.slice(1);
@@ -29,12 +29,16 @@ const CARDS = {
       <dt>Куда</dt><dd><a class="pill" href="${esc(link("account", t.to))}">${esc(t.to)}</a></dd><dt>Способ</dt><dd>${esc(CHANNEL[t.channel] || t.channel)}</dd><dt>Город</dt><dd>${esc(t.city)}</dd></dl>`)
       + block("Входит в случаи", inCases(t.cases)),
   }),
-  account: a => ({ name: a.cases.length ? `Участвует в случаях: ${a.cases.length}` : "В подозрительных случаях не участвует", why: signals(a.reasons, a.colors), more: block("Участвует в случаях", inCases(a.cases)) }),
+  account: a => ({
+    name: a.victim ? capital(VICTIM) : a.cases.length ? `Участвует в случаях: ${a.cases.length}` : "В подозрительных случаях не участвует",
+    why: a.victim ? signals([`${capital(a.victim)}. Сначала поговорите с владельцем.`, ...a.reasons], ["medium", ...a.colors]) : signals(a.reasons, a.colors),
+    more: block("Участвует в случаях", inCases(a.cases)),
+  }),
 };
 
 export function drawCard() {
   const { kind, id, object } = state.current, card = CARDS[kind](object), { note } = decisions.get(kind, id);
-  const report = `/api/files/${state.data.id}/report.csv?${kind === "account" ? "account" : "case"}=${encodeURIComponent(id)}`;
+  const report = `api/files/${state.data.id}/report.csv?${kind === "account" ? "account" : "case"}=${encodeURIComponent(id)}`;
   $("#card").innerHTML = `
     <div class="info">
     <div class="risk ${object.level}"><b>${object.score}</b><span>${capital(LEVEL[object.level])}<small>из 100 баллов</small></span></div>
@@ -70,15 +74,17 @@ export function decide(changes) {
   if (changes.status && changes.status === decisions.get(kind, id).status) changes = { status: "" };
   decisions.set(kind, id, changes);
   drawDecision();
+  if (changes.status) appear($$(`[data-status=${changes.status}]`), 0, "scale(.92)");
 }
 
 export async function explain() {
   const button = $("#explain"), box = $("#answer");
   button.disabled = true; button.textContent = "Пишу справку…";
   try {
-    const answer = await api(`/api/files/${state.data.id}/explain?account=${encodeURIComponent(state.current.id)}`, { method: "POST" });
+    const answer = await api(`api/files/${state.data.id}/explain?account=${encodeURIComponent(state.current.id)}`, { method: "POST" });
     box.innerHTML = `<b>Черновик для аналитика</b>${answer.text.split(/\n+/).map(p => `<p>${esc(p)}</p>`).join("")}<small>Источник: ${esc(answer.source)}. ${esc(answer.note)}</small>`;
     box.hidden = false;
+    appear(box.children);
   } catch (error) { message(error.message); }
   button.disabled = false; button.textContent = "Объясни этот счёт";
 }

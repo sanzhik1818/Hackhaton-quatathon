@@ -185,6 +185,8 @@ def test_explain_with_and_without_gemini(client, monkeypatch):
     plain = client.post(url).json
     assert plain["source"] == "готовый шаблон" and chain["tx"][0] in plain["text"] and not plain["note"]
     assert "проверять не нужно" in client.post("/api/files/demo/explain?account=ACC0033").json["text"]
+    first = client.post(f"/api/files/demo/explain?account={chain['path'][0]}").json["text"]
+    assert "возможно, пострадавший" in first and "пострадавший" not in plain["text"]
 
     def reply(text):
         def urlopen(request, timeout):
@@ -214,7 +216,7 @@ def test_explain_with_and_without_gemini(client, monkeypatch):
 # ---------- Этика и запуск ----------
 
 def test_no_accusations_in_interface():
-    files = [*(ROOT / "static").rglob("*.*"), ROOT / "trace_lite" / "guide.py", ROOT / "trace_lite" / "rules.py"]
+    files = [ROOT / "index.html", *(p for p in (ROOT / "static").rglob("*.*") if p.suffix != ".whl"), ROOT / "trace_lite" / "guide.py", ROOT / "trace_lite" / "rules.py"]
     text = "\n".join(p.read_text(encoding="utf-8") for p in files).lower()
     assert not re.search(r"заблокир|виновен|виновн|преступник", text)
     assert "решение принимает человек" in text and "отметить для проверки" in text
@@ -227,8 +229,23 @@ def test_every_rule_has_a_guide(client):
 
 
 def test_works_offline():
-    for path in (ROOT / "static").rglob("*.*"):
+    """engine.js нужен только на GitHub Pages: там Python приходит из интернета."""
+    for path in [ROOT / "index.html", *(ROOT / "static").rglob("*.*")]:
+        if path.suffix == ".whl" or path.name == "engine.js":
+            continue
         assert not re.search(r"(src|href|url\(|import)[^\n]{0,20}https?://", path.read_text(encoding="utf-8")), path
+
+
+def test_site_without_server_has_every_file():
+    """На GitHub Pages браузер сам берёт файлы программы: ни один не должен потеряться."""
+    engine = (ROOT / "static" / "js" / "engine.js").read_text(encoding="utf-8")
+    for path in (ROOT / "trace_lite").glob("*.py"):
+        assert f'"{path.stem}"' in engine, path.name
+    for path in (ROOT / "static" / "wheels").glob("*.whl"):
+        assert f'"{path.name.removesuffix("-py3-none-any.whl")}"' in engine
+    for path in [ROOT / "index.html", *(ROOT / "static" / "js").glob("*.js")]:
+        assert not re.search(r"""["'`]/(api|static)/""", path.read_text(encoding="utf-8")), path.name
+    assert (ROOT / ".nojekyll").exists()
 
 
 def test_busy_port_is_skipped():

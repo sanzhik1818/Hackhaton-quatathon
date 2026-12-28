@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TRACE Lite</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="static/style.css">
 </head>
 <body>
 <header>
@@ -41,10 +41,11 @@
     <div class="top">
       <h2 class="step"><b>2</b>Посмотрите, что произошло</h2>
       <details class="help"><summary class="button small">? Как читать рисунок</summary><div>
-        <p><i class="line hot"></i>Чёрная полоса: подозрительные деньги. Чем толще, тем больше сумма.</p>
-        <p><i class="line"></i>Серая полоса: обычные переводы.</p>
+        <p><i class="line hot"></i>Тёмная полоса: подозрительные деньги. Чем толще, тем больше сумма.</p>
+        <p><i class="line"></i>Светлая полоса: обычные переводы.</p>
         <p><b class="tag high">99</b>Квадрат: счёт. Число: его риск от 0 до 100.</p>
         <p><b class="tag high">70+</b><b class="tag medium">40+</b><b class="tag calm">0+</b>Высокий, средний и низкий риск.</p>
+        <p><b class="tag medium">60</b>«Возможно, пострадавший»: у владельца могли украсть деньги. Красным такой счёт не бывает.</p>
         <p><b class="tag quiet">82</b>Белый квадрат с рамкой: счёт рискованный из-за других случаев, а этот перевод обычный.</p>
       </div></details>
     </div>
@@ -93,8 +94,14 @@
 </main>
 
 <footer>Оценка подсказывает, что проверить. Она не доказывает вину: решение принимает человек.</footer>
+<div id="boot" hidden><div>
+  <p class="logo">TRACE <span>Lite</span></p>
+  <p id="boot-text" role="status">Загружаю Python</p>
+  <div class="track"><i></i></div>
+  <p>Программа работает прямо в вашем браузере. Запуск занимает до 30 секунд. Загруженные файлы никуда не отправляются.</p>
+</div></div>
 <div id="drop" hidden>Отпустите файл, чтобы загрузить его</div>
 <noscript>Для работы программы включите JavaScript в браузере.</noscript>
-<script type="module" src="/static/js/app.js"></script>
+<script type="module" src="static/js/app.js"></script>
 </body>
 </html>

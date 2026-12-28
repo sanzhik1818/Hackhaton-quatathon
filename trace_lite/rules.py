@@ -26,12 +26,14 @@ NIGHT, NIGHT_GAP, NIGHT_NEW = (22, 6), timedelta(minutes=20), 3
 CAR_SPEED, JET_SPEED, BOARDING, CARD_TIMES = 120, 800, 1, 1.5
 UNUSUAL_TIMES, UNUSUAL_SUM, HISTORY = 8, 100_000, 3
 TRANSIT_GAP, TRANSIT_KEEP = HOUR, 0.85
+ROBBED = "у него могли украсть деньги"
 
 
 class Role(NamedTuple):
     name: str
     points: int
     note: str = ""
+    victim: str = ""  # как владелец счёта мог сам пострадать; такой счёт не бывает красным
 
 
 @dataclass
@@ -183,7 +185,7 @@ def split_finding(ledger, source, target, middle, legs):
     for t in feed:
         reasons[t.id] = (f"{money(t.amount)} через {span(out[0].time - t.time)} "
                          f"разделили на {plural(len(legs), 'часть', 'части', 'частей')}")
-        roles[t.sender] = Role("источник", 55, "возможно, пострадавший")
+        roles[t.sender] = Role("источник", 55, victim=ROBBED)
     for i, (first, second) in enumerate(legs, 1):
         reasons[first.id] = f"часть {i} из {len(legs)}, {source} разделил {money(total(out))} между разными счетами"
         reasons[second.id] = (f"часть {i} из {len(legs)} снова собрана на {target}, "
@@ -231,7 +233,7 @@ def two_cities(ledger):
                 f"Картой заплатили в городе {a.city}, а через {gap} в городе {b.city}. "
                 f"Между ними {number(round(km, -1))}\u00a0км.",
                 [away], {away.id: why}, 75 if unusual else 55, away.amount, [sender, away.receiver],
-                {sender: Role("владелец карты", 75 if unusual else 55, "карту могли скопировать")}, (other,),
+                {sender: Role("владелец карты", 75 if unusual else 55, victim="его карту могли скопировать")}, (other,),
                 f"{number(round(km, -1))}\u00a0км за {gap}")
     return list(found.values())
 
@@ -271,7 +273,7 @@ def chain_finding(steps):
     for before, now in zip(steps, steps[1:]):
         reasons[now.id] = (f"счёт получил {money(before.amount)} и через {span(now.time - before.time)} "
                            f"отправил дальше {percent(now.amount / before.amount)}")
-    roles = {first.sender: Role("источник", 55, "возможно, пострадавший")}
+    roles = {first.sender: Role("источник", 55, victim=ROBBED)}
     roles |= {account: Role("посредник", 90) for account in middle}
     roles[last.receiver] = Role("получатель", 75, "сюда пришли деньги")
     return Finding(
@@ -325,7 +327,7 @@ def collector_finding(account, gathered, exits, people, whole, share, points, sh
     roles = {account: Role("сборщик", 95 if sure else points)}
     if not shopping:
         roles |= {t.receiver: Role("получатель", points, "сюда ушло собранное") for t in exits}
-    roles |= {t.sender: Role("отправитель", 40 if sure else 20, "возможно, пострадавший")
+    roles |= {t.sender: Role("отправитель", 40 if sure else 20, victim="его могли обмануть" if sure else "")
               for t in gathered if t.sender not in roles}
     return Finding(
         "collector", f"{plural(people, 'человек перевёл', 'человека перевели', 'человек перевели')} {money(whole)} на один счёт",
@@ -380,7 +382,7 @@ def night_series(ledger):
                 {t.id: f"перевод {i} из {len(part)} за {took} ночью, в {t.time:%H:%M}"
                        + ("" if t.receiver in known else ", получатель новый") for i, t in enumerate(part, 1)},
                 80, total(part), [sender],
-                {sender: Role("отправитель", 80, "счёт могли взломать")}
+                {sender: Role("отправитель", 80, victim="его счёт могли взломать")}
                 | {t.receiver: Role("получатель", 45, "получил деньги ночью") for t in part if t.receiver != sender}))
     return found
 
@@ -417,7 +419,7 @@ def unusual_amount(ledger):
             found.append(Finding(
                 "amount", title, why[0].upper() + why[1:] + ".", [t], {t.id: why}, points,
                 t.amount, [sender, t.receiver],
-                {sender: Role("отправитель", points, "необычная трата")}
+                {sender: Role("отправитель", points, "необычная трата", ROBBED if points == 75 else "")}
                 | ({} if t.receiver in ledger.shops else {t.receiver: Role("получатель", 30, "получил крупную сумму")})))
     return found
 
