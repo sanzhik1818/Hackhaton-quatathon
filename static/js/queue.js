@@ -1,0 +1,79 @@
+// Левая колонка: с чего начать проверку.
+import { $, $$, STATUS, day, decisions, esc, lazyList, link, money, plural, state } from "./common.js";
+
+const WORDS = {
+  case: ["случай", "случая", "случаев"], group: ["группа", "группы", "групп"],
+  tx: ["операция", "операции", "операций"], account: ["счёт", "счёта", "счетов"],
+};
+const EMPTY = {
+  case: "Подозрительных случаев не найдено. Посмотрите вкладку «Операции».", group: "Связанных случаев не найдено.",
+  tx: "Операций нет.", account: "Счетов нет.",
+};
+const HEADS = { high: "Высокий риск, проверьте первыми", medium: "Средний риск, посмотрите потом", low: "Низкий риск, всё спокойно" };
+const byRisk = (a, b) => b.score - a.score || String(a.id).localeCompare(String(b.id));
+let lists = {}, kind = "case", fill;
+
+const isCurrent = i => state.current?.kind === i.kind && state.current.id === i.id;
+const chip = i => {
+  const { status, note } = decisions.get(i.kind, i.id);
+  return status || note ? `<span class="chip ${status}">${status ? STATUS[status].done : "Есть заметка"}</span>` : "";
+};
+const item = i => i.head ? `<li class="head ${i.head}">${HEADS[i.head]}<b>${i.count}</b></li>`
+  : `<li><a href="${esc(link(i.kind, i.id))}" data-key="${esc(`${i.kind}/${i.id}`)}" ${isCurrent(i) ? 'aria-current="true"' : ""}>
+    <b class="tag ${i.level}">${i.score}</b><span class="name">${esc(i.title)}</span>
+    <small>${esc(i.note)}${i.own ? ' <span class="own">свой признак</span>' : ""}</small><i class="go">›</i>${chip(i)}</a></li>`;
+
+export function prepareQueue() {
+  const { cases, groups, transactions, accounts, guide } = state.data;
+  lists = {
+    case: cases.map(c => ({ ...c, kind: "case", find: [c.title, guide[c.rule].name, ...c.accounts, ...c.tx], note: `${guide[c.rule].name}, ${day(c.start)}` })),
+    group: groups.map(g => ({ ...g, kind: "group", find: [g.title, ...g.accounts], note: `${plural(g.accounts.length, ...WORDS.account)}, всего ${money(g.amount)}` })),
+    tx: transactions.map(t => ({ ...t, kind: "tx", title: money(t.amount), find: [t.id, t.from, t.to], note: `${t.id}, ${t.from} → ${t.to}. ${t.reasons[0]}` })).sort(byRisk),
+    account: Object.values(accounts).map(a => ({ ...a, kind: "account", title: a.id, find: [a.id], note: a.reasons[0] })).sort(byRisk),
+  };
+  for (const list of Object.values(lists)) for (const i of list) i.find = i.find.join(" ").toLowerCase();
+  fill ||= lazyList($("#list"), item, 60);
+  $("#search").value = ""; $("#only-mine").checked = false;
+}
+
+export function openList(next) {
+  kind = next;
+  $$("[data-list]").forEach(b => b.setAttribute("aria-pressed", b.dataset.list === kind));
+  drawQueue();
+}
+
+export function drawQueue() {
+  const words = $("#search").value.trim().toLowerCase(), mine = $("#only-mine").checked;
+  const items = lists[kind].filter(i => i.find.includes(words) && (!mine || chip(i)));
+  fill(["high", "medium", "low"].flatMap(level => {
+    const part = items.filter(i => i.level === level);
+    return part.length ? [{ head: level, count: part.length }, ...part] : [];
+  }));
+  drawCount();
+  if (!items.length) $("#list").innerHTML = `<li><p>${mine ? "Здесь появятся случаи, по которым вы приняли решение или оставили заметку." : words ? "Ничего не найдено. Проверьте номер." : EMPTY[kind]}</p></li>`;
+}
+
+function drawCount() {
+  const all = lists[kind], done = all.filter(chip).length, chains = state.data.cases.some(c => ["chain", "round_trip", "split"].includes(c.rule));
+  $("#count").textContent = plural(all.length, ...WORDS[kind]) + (done ? `, разобрано ${done}` : "") + (kind === "case" && !chains ? ". Цепочки не найдены" : "");
+}
+
+const currentRow = () => [...$$("#list a")].find(a => a.dataset.key === `${state.current.kind}/${state.current.id}`);
+
+// Обновляет метку решения у открытого объекта, не сбивая прокрутку списка
+export function refreshChip() {
+  drawCount();
+  const row = currentRow();
+  row?.querySelector(".chip")?.remove();
+  row?.insertAdjacentHTML("beforeend", chip(state.current));
+}
+
+// Выделяет открытый объект, не перерисовывая список
+export function highlight() {
+  $$("#list [aria-current]").forEach(a => a.removeAttribute("aria-current"));
+  const row = currentRow();
+  if (!row) return;
+  row.setAttribute("aria-current", "true");
+  const list = $("#list"), top = row.getBoundingClientRect().top - list.getBoundingClientRect().top;  // прокручиваем только сам список
+  if (top < 0 || top + row.offsetHeight > list.clientHeight) list.scrollBy({ top: top - list.clientHeight / 3, behavior: "smooth" });
+}
