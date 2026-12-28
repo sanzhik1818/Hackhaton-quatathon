@@ -9,7 +9,7 @@ const smooth = (x, from, to) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, 
 const put = (box, text) => { if (box.textContent !== text) box.textContent = text; };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const clock = () => position / steps.length * (startOf(steps.length - 1) + 1);  // время рисунка: последний перевод заканчивается вместе с ползунком
-let steps = [], parts = [], position = 0, mode = "", frame = 0;  // mode: "" стоит, "intro" рисунок появляется, "play" показ по шагам
+let steps = [], parts = [], position = 0, mode = "", frame = 0, timer = 0;  // mode: "" стоит, "intro" рисунок появляется, "play" показ по шагам
 
 // steps: [{ text: "что происходит", rows: [какие строки рассказа подсветить] }]
 export function load(next) {
@@ -34,8 +34,12 @@ export function collect() {
     };
   });
   for (const box of $$("#graph [data-appear]")) {
-    const at = Number(box.dataset.appear);
-    parts.push(now => { box.style.opacity = 0.12 + 0.88 * smooth(now, at, at + 0.35); });
+    const at = Number(box.dataset.appear), square = box.querySelector("rect");
+    parts.push(now => {
+      box.style.opacity = 0.12 + 0.88 * smooth(now, at, at + 0.35);
+      // Деньги дошли: квадрат вырастает, чуть больше нужного, и встаёт на место
+      if (square) square.style.transform = `scale(${0.8 + 0.2 * smooth(now, at, at + 0.35) + 0.12 * Math.sin(Math.PI * Math.min(1, Math.max(0, (now - at) / 0.6)))})`;
+    });
   }
   show();
 }
@@ -52,22 +56,26 @@ function show() {
   put($("#play"), mode === "play" ? "❚❚ Пауза" : now ? "▶ Продолжить" : "▶ Показать по шагам");
 }
 
+// Кадры выдаёт браузер. Если окно закрыто другим или вкладка в фоне, кадров нет, тогда показ ведёт таймер:
+// рисунок не застывает на середине и заканчивается вовремя
+function next(tick) { halt(); frame = requestAnimationFrame(tick); timer = setTimeout(tick, 200); }
+function halt() { cancelAnimationFrame(frame); clearTimeout(timer); }
+
 function run(kind, pace, target = steps.length) {
-  cancelAnimationFrame(frame);
   mode = kind;
   let last = performance.now();
-  const way = Math.sign(target - position), tick = time => {
-    position += way * Math.min(100, time - last) / pace;
-    last = time;
+  const way = Math.sign(target - position), tick = (time = performance.now()) => {
+    position += way * Math.max(0, time - last) / pace;
+    last = Math.max(last, time);
     const arrived = way * (target - position) <= 0;
-    if (arrived) { position = target; mode = ""; }
+    if (arrived) { halt(); position = target; mode = ""; }
     show();
-    if (!arrived) frame = requestAnimationFrame(tick);
+    if (!arrived) next(tick);
   };
-  frame = requestAnimationFrame(tick);
+  next(tick);
 }
 
-function stop() { cancelAnimationFrame(frame); mode = ""; }
+function stop() { halt(); mode = ""; }
 
 export function toggle() {
   if (mode === "play") { stop(); return show(); }

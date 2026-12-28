@@ -1,4 +1,6 @@
-// Общие данные и мелкие помощники. Все оценки приходят с сервера, здесь только показ.
+// Общие данные и мелкие помощники. Все оценки считает Python, здесь только показ.
+import { inBrowser, request } from "./server.js";
+
 export const state = { data: null, tx: {}, cases: {}, groups: {}, current: null, hops: 1, everyone: false };
 
 export const $ = selector => document.querySelector(selector);
@@ -20,6 +22,7 @@ export function plural(n, one, few, many) {
 }
 
 export const LEVEL = { high: "высокий риск", medium: "средний риск", low: "низкий риск" };
+export const VICTIM = "возможно, пострадавший";  // подпись счёта, у владельца которого могли украсть деньги
 export const CHANNEL = { mobile: "телефон", card: "карта", web: "сайт", atm: "банкомат" };
 
 // Ссылка на любой объект: страница откроет его и запомнит для кнопки «Назад»
@@ -37,20 +40,21 @@ export const STATUS = {
   fine: { ask: "Обычная операция", done: "Обычная операция" },
 };
 const KEY = "trace-lite-decisions";
+let unsaved = null;  // браузер запретил сохранять: решения живут до закрытия страницы
 export const decisions = {
-  all() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
+  all() { if (unsaved) return unsaved; try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
   get(kind, id) { return this.all()[`${state.data.id}/${kind}/${id}`] || { status: "", note: "" }; },
   set(kind, id, changes) {
     const all = this.all(), key = `${state.data.id}/${kind}/${id}`, next = { ...this.get(kind, id), ...changes };
     if (next.status || next.note) all[key] = next; else delete all[key];
-    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* в закрытом режиме браузера решение не сохранится */ }
+    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { unsaved = all; }
   },
 };
 
 export async function api(path, options) {
   let response;
-  try { response = await fetch(path, options); }
-  catch { throw new Error("Программа не отвечает. Проверьте, что окно запуска открыто."); }
+  try { response = await request(path, options); }
+  catch { throw new Error(inBrowser ? "Программа не запустилась. Проверьте интернет и обновите страницу." : "Программа не отвечает. Проверьте, что окно запуска открыто."); }
   const answer = await response.json().catch(() => ({ error: "Программа вернула непонятный ответ." }));
   if (!response.ok) throw Object.assign(new Error(answer.error), { code: response.status });
   return answer;
@@ -65,6 +69,15 @@ export function message(text, color = "high") {
   clearTimeout(message.timer);
   if (color === "low") message.timer = setTimeout(() => { box.hidden = true; }, 6000);
 }
+
+// Мягкое появление по очереди. Меняется только вид, поэтому данные на экране верны в любой момент
+export function appear(boxes, gap = 45, from = "translateY(7px)") {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  [...boxes].slice(0, 12).forEach((box, i) => box.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], { duration: 300, delay: i * gap, easing: "cubic-bezier(.2, .8, .3, 1)", fill: "backwards" }));
+}
+
+// Перед печатью всё появляется сразу
+addEventListener("beforeprint", () => { for (const a of document.getAnimations()) if (a.effect.getTiming().iterations === 1) a.finish(); });
 
 // Причина на экране: красный — важно, жёлтый — предупреждение, зелёный — хорошо
 export const signal = (text, color) => `<li class="signal ${color}"><i aria-hidden="true">${color === "low" ? "✓" : "!"}</i><span>${esc(capital(text))}</span></li>`;

@@ -1,5 +1,5 @@
 // Левая колонка: с чего начать проверку.
-import { $, $$, STATUS, day, decisions, esc, lazyList, link, money, plural, state } from "./common.js";
+import { $, $$, STATUS, VICTIM, appear, capital, day, decisions, esc, lazyList, link, money, plural, state } from "./common.js";
 
 const WORDS = {
   case: ["случай", "случая", "случаев"], group: ["группа", "группы", "групп"],
@@ -29,7 +29,7 @@ export function prepareQueue() {
     case: cases.map(c => ({ ...c, kind: "case", find: [c.title, guide[c.rule].name, ...c.accounts, ...c.tx], note: `${guide[c.rule].name}, ${day(c.start)}` })),
     group: groups.map(g => ({ ...g, kind: "group", find: [g.title, ...g.accounts], note: `${plural(g.accounts.length, ...WORDS.account)}, всего ${money(g.amount)}` })),
     tx: transactions.map(t => ({ ...t, kind: "tx", title: money(t.amount), find: [t.id, t.from, t.to], note: `${t.id}, ${t.from} → ${t.to}. ${t.reasons[0]}` })).sort(byRisk),
-    account: Object.values(accounts).map(a => ({ ...a, kind: "account", title: a.id, find: [a.id], note: a.reasons[0] })).sort(byRisk),
+    account: Object.values(accounts).map(a => ({ ...a, kind: "account", title: a.id, find: [a.id], note: a.victim ? `${capital(VICTIM)}. ${a.reasons[0]}` : a.reasons[0] })).sort(byRisk),
   };
   for (const list of Object.values(lists)) for (const i of list) i.find = i.find.join(" ").toLowerCase();
   fill ||= lazyList($("#list"), item, 60);
@@ -40,6 +40,7 @@ export function openList(next) {
   kind = next;
   $$("[data-list]").forEach(b => b.setAttribute("aria-pressed", b.dataset.list === kind));
   drawQueue();
+  appear($$("#list li"), 28);
 }
 
 export function drawQueue() {
