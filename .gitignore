@@ -1,4 +1,7 @@
+.env
 .venv/
-.wheels/
 __pycache__/
 .pytest_cache/
+.claude/
+team/
+specs/*.review.md
