@@ -4,6 +4,8 @@ SafetyTrace помогает аналитику банка находить по
 
 Решение кейса 2 TRACE Lite, QUATATHON 2027, команда Ctrl+c ctrl+v. **Полное описание: [docs/SafetyTrace.pdf](docs/SafetyTrace.pdf).**
 
+**Открыть без установки: https://sanzhik1818.github.io/Hackhaton-quatathon/** Первый запуск занимает до 30 секунд, загруженный файл остаётся в вашем браузере.
+
 ![SafetyTrace: случай, путь денег и решение](docs/img/screen.png)
 
 ## Запуск
