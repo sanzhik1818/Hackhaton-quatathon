@@ -8,7 +8,7 @@ const ORDER = {
 };
 let fill;
 
-const row = t => `<tr><td><a class="pill" href="${esc(link("tx", t.id))}">${esc(t.id)}</a></td><td>${time(t.time)}</td><td>${esc(t.from)}</td><td>${esc(t.to)}</td>
+const row = t => `<tr data-href="${esc(link("tx", t.id))}"><td><a class="pill" href="${esc(link("tx", t.id))}">${esc(t.id)}</a></td><td>${time(t.time)}</td><td>${esc(t.from)}</td><td>${esc(t.to)}</td>
   <td class="num">${money(t.amount)}</td><td>${esc(CHANNEL[t.channel] || t.channel)}</td><td>${esc(t.city)}</td><td class="num"><b class="tag ${t.level}">${t.score}</b></td><td>${esc(t.reasons[0])}</td></tr>`;
 
 export function drawTable() {

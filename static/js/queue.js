@@ -29,15 +29,16 @@ export function prepareQueue() {
     case: cases.map(c => ({ ...c, kind: "case", find: [c.title, guide[c.rule].name, ...c.accounts, ...c.tx], note: `${guide[c.rule].name}, ${day(c.start)}` })),
     group: groups.map(g => ({ ...g, kind: "group", find: [g.title, ...g.accounts], note: `${plural(g.accounts.length, ...WORDS.account)}, всего ${money(g.amount)}` })),
     tx: transactions.map(t => ({ ...t, kind: "tx", title: money(t.amount), find: [t.id, t.from, t.to], note: `${t.id}, ${t.from} → ${t.to}. ${t.reasons[0]}` })).sort(byRisk),
-    account: Object.values(accounts).map(a => ({ ...a, kind: "account", title: a.id, find: [a.id], note: a.victim ? `${capital(VICTIM)}. ${a.reasons[0]}` : a.reasons[0] })).sort(byRisk),
+    account: Object.values(accounts).map(a => ({ ...a, kind: "account", title: a.id, find: [a.id, a.victim ? VICTIM : ""], note: a.victim ? `${capital(VICTIM)}. ${a.reasons[0]}` : a.reasons[0] })).sort(byRisk),
   };
   for (const list of Object.values(lists)) for (const i of list) i.find = i.find.join(" ").toLowerCase();
   fill ||= lazyList($("#list"), item, 60);
   $("#search").value = ""; $("#only-mine").checked = false;
 }
 
-export function openList(next) {
+export function openList(next, words) {
   kind = next;
+  if (words !== undefined) { $("#search").value = words; $("#only-mine").checked = false; }
   $$("[data-list]").forEach(b => b.setAttribute("aria-pressed", b.dataset.list === kind));
   drawQueue();
   appear($$("#list li"), 28);
@@ -50,12 +51,15 @@ export function drawQueue() {
     const part = items.filter(i => i.level === level);
     return part.length ? [{ head: level, count: part.length }, ...part] : [];
   }));
-  drawCount();
+  drawCount(words || mine ? items.length : null);
   if (!items.length) $("#list").innerHTML = `<li><p>${mine ? "Здесь появятся случаи, по которым вы приняли решение или оставили заметку." : words ? "Ничего не найдено. Проверьте номер." : EMPTY[kind]}</p></li>`;
 }
 
-function drawCount() {
+let found = null;  // сколько строк осталось после поиска
+function drawCount(next = found) {
+  found = next;
   const all = lists[kind], done = all.filter(chip).length, chains = state.data.cases.some(c => ["chain", "round_trip", "split"].includes(c.rule));
+  if (found !== null) { $("#count").textContent = `Найдено: ${found} из ${all.length}`; return; }
   $("#count").textContent = plural(all.length, ...WORDS[kind]) + (done ? `, разобрано ${done}` : "") + (kind === "case" && !chains ? ". Цепочки не найдены" : "");
 }
 

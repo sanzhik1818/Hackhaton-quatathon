@@ -1,6 +1,7 @@
 // Центр экрана: что произошло. Выбирает рисунок для открытого объекта и показывает его по шагам.
 import { $, LEVEL, api, day, esc, find, link, money, percent, plural, state } from "./common.js";
 import { drawCities, drawCompare, drawFlow, drawRing } from "./flow.js";
+import { isSimple } from "./simple.js";
 import { collect, load, startOf } from "./player.js";
 
 const MAX_GROUP = 60;
@@ -40,7 +41,7 @@ export function render() {
 // Одна фраза над рисунком: что на нём видно и как это понимать
 function explainPicture(account, { nodes }, hidden) {
   const hot = state.data.transactions.filter(t => (t.from === account.id || t.to === account.id) && t.score >= 40).length, words = [];
-  words.push(hot ? `Тёмные переводы подозрительны, их ${hot} из ${account.count}.` : "Всё спокойно: подозрительных переводов нет.");
+  words.push(hot ? `${isSimple() ? "Тёмные" : "Белые"} переводы подозрительны, их ${hot} из ${account.count}.` : "Всё спокойно: подозрительных переводов нет.");
   if (nodes.some(n => n.quiet && n.level !== "low")) words.push(hot ? "В рамке соседи со своим риском." : "В рамке соседи, у которых риск из-за других переводов.");
   if (hidden) words.push(`Дальше скрыто обычных счетов: ${hidden}.`);
   const color = !hot ? "low" : account.level === "high" ? "high" : "medium", box = $("#graph-more");
@@ -132,7 +133,7 @@ function network(g, cases, W) {
   const small = Math.max(1, w / W), size = a => (shared.has(a) ? 21 : 9) * Math.min(1.5, small);  // на узком экране делаем счета крупнее
   const lines = edges.map(t => {
     const [ax, ay] = place[t.from], [bx, by] = place[t.to], d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d, end = size(t.to) + 9;
-    return `<g class="link" data-step="${step(t.id)}"><title>${esc(t.from)} → ${esc(t.to)}: ${money(t.amount)}</title><path class="line" pathLength="1" d="M${ax} ${ay}L${bx - ux * end} ${by - uy * end}"/>
+    return `<g class="link" role="button" tabindex="0" data-tx="${esc(JSON.stringify([t.id]))}" data-step="${step(t.id)}"><title>${esc(t.from)} → ${esc(t.to)}: ${money(t.amount)}. Нажмите, чтобы открыть</title><path class="grab" d="M${ax} ${ay}L${bx} ${by}"/><path class="line" pathLength="1" d="M${ax} ${ay}L${bx - ux * end} ${by - uy * end}"/>
       <path class="head" transform="translate(${bx - ux * end} ${by - uy * end}) rotate(${Math.atan2(uy, ux) * 180 / Math.PI}) scale(.7)" d="M-3 -7L9 0L-3 7Z"/></g>`;
   });
   const boxes = names.map(a => {

@@ -25,8 +25,8 @@ function drawNode(n, labels) {
 }
 
 function drawBand(l, path, width, tip, labels) {
-  return `<g class="band ${l.hot ? "hot" : ""} ${l.dim ? "dim" : ""}" data-step="${l.step}" style="--i:${l.step}">
-    <title>${esc(l.title)}: ${money(l.amount)}${l.tx.length > 1 ? `, ${plural(l.tx.length, "перевод", "перевода", "переводов")}` : ""}</title>
+  return `<g class="band ${l.hot ? "hot" : ""} ${l.dim ? "dim" : ""}" role="button" tabindex="0" data-tx="${esc(JSON.stringify(l.tx))}" data-step="${l.step}" style="--i:${l.step}">
+    <title>${esc(l.title)}: ${money(l.amount)}${l.tx.length > 1 ? `, ${plural(l.tx.length, "перевод", "перевода", "переводов")}` : ""}. Нажмите, чтобы открыть</title>
     <path class="line" pathLength="1" d="${path}" stroke-width="${width}"/>${tip}${labels}</g>`;
 }
 

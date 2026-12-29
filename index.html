@@ -5,13 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TRACE Lite</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/style.css" data-look="full">
+<link rel="stylesheet" href="static/simple.css" data-look="simple" media="not all">
+<link rel="stylesheet" href="static/common.css">
+<script>
+  // До первого показа включаем выбранный вид, чтобы страница не мигала
+  try { if (localStorage.getItem("trace-lite-mode") === "simple") document.querySelectorAll("link[data-look]").forEach(l => { l.media = l.dataset.look === "simple" ? "all" : "not all"; }); } catch { /* подробный вид */ }
+</script>
 </head>
 <body>
 <header>
   <h1>TRACE <span>Lite</span></h1>
+  <div class="tabs mode" role="group" aria-label="Вид сайта">
+    <button type="button" data-mode="simple" aria-pressed="false" title="Светлый вид: случай, рисунок, решение">Просто</button>
+    <button type="button" data-mode="full" aria-pressed="true" title="Тёмный вид: обзор, графики и таблицы">Подробно</button>
+  </div>
   <nav aria-label="Разделы">
-    <button data-page="desk" aria-current="page">Расследование</button>
+    <button data-page="home" aria-current="page">Обзор</button>
+    <button data-page="desk">Расследование</button>
     <button data-page="table">Данные</button>
   </nav>
   <dl id="stats"></dl>
@@ -23,7 +34,25 @@
 </header>
 <p id="message" class="signal" role="alert" hidden><i aria-hidden="true"></i><span></span><button type="button" class="button small">Закрыть</button></p>
 
-<main id="desk">
+<main id="home">
+  <section aria-labelledby="home-file">
+    <div class="title"><h2 id="home-file">Что в файле</h2><p id="widgets-hint">Нажмите на виджет, столбец или клетку, чтобы увидеть подробности. За точки слева виджет можно перетащить, на телефоне удерживайте его.</p></div>
+    <div id="widgets"></div>
+  </section>
+  <section aria-labelledby="home-how">
+    <div class="title"><h2 id="home-how">Как программа находит подозрительное</h2><p>Нажмите на шаг, чтобы посмотреть, что за ним стоит</p></div>
+    <div id="pipeline"></div>
+  </section>
+  <section aria-labelledby="home-leads">
+    <div class="title"><h2 id="home-leads">С каких счетов начать</h2><p>Нажмите на строку, чтобы открыть счёт. «По шагам» сразу покажет переводы по порядку, а график откроет подробности</p></div>
+    <div class="leads"><table>
+      <thead><tr><th>Счёт</th><th>Что нашли</th><th>Получил</th><th>Отправил</th><th>Как росла сумма</th><th>Риск</th><th>Последняя операция</th><th>Путь денег</th></tr></thead>
+      <tbody id="leads"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<main id="desk" hidden>
   <section class="panel queue" aria-label="Шаг 1: выберите случай">
     <h2 class="step"><b>1</b>Выберите случай</h2>
     <div class="tabs" role="group" aria-label="Что показать">
@@ -41,12 +70,15 @@
     <div class="top">
       <h2 class="step"><b>2</b>Посмотрите, что произошло</h2>
       <details class="help"><summary class="button small">? Как читать рисунок</summary><div>
-        <p><i class="line hot"></i>Тёмная полоса: подозрительные деньги. Чем толще, тем больше сумма.</p>
-        <p><i class="line"></i>Светлая полоса: обычные переводы.</p>
+        <p class="for-full"><i class="line hot"></i>Белая полоса: подозрительные деньги. Чем толще, тем больше сумма.</p>
+        <p class="for-full"><i class="line"></i>Серая полоса: обычные переводы.</p>
+        <p class="for-simple"><i class="line hot"></i>Тёмная полоса: подозрительные деньги. Чем толще, тем больше сумма.</p>
+        <p class="for-simple"><i class="line"></i>Светлая полоса: обычные переводы.</p>
         <p><b class="tag high">99</b>Квадрат: счёт. Число: его риск от 0 до 100.</p>
+        <p><b class="tag quiet">↗</b>Нажимается всё: квадрат откроет счёт, полоса откроет перевод.</p>
         <p><b class="tag high">70+</b><b class="tag medium">40+</b><b class="tag calm">0+</b>Высокий, средний и низкий риск.</p>
         <p><b class="tag medium">60</b>«Возможно, пострадавший»: у владельца могли украсть деньги. Красным такой счёт не бывает.</p>
-        <p><b class="tag quiet">82</b>Белый квадрат с рамкой: счёт рискованный из-за других случаев, а этот перевод обычный.</p>
+        <p><b class="tag quiet">82</b>Пустой квадрат с рамкой: счёт рискованный из-за других случаев, а этот перевод обычный.</p>
       </div></details>
     </div>
     <p class="print-only" id="print-head"></p>
@@ -92,6 +124,8 @@
     <tbody id="rows"></tbody>
   </table></div>
 </main>
+
+<dialog id="detail" aria-labelledby="detail-title"></dialog>
 
 <footer>Оценка подсказывает, что проверить. Она не доказывает вину: решение принимает человек.</footer>
 <div id="boot" hidden><div>
