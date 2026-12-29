@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="static/common.css">
 <script>
   // До первого показа включаем выбранный вид, чтобы страница не мигала
-  try { if (localStorage.getItem("trace-lite-mode") === "simple") document.querySelectorAll("link[data-look]").forEach(l => { l.media = l.dataset.look === "simple" ? "all" : "not all"; }); } catch { /* подробный вид */ }
+  try { if (localStorage.getItem("trace-lite-mode") !== "full") document.querySelectorAll("link[data-look]").forEach(l => { l.media = l.dataset.look === "simple" ? "all" : "not all"; }); } catch { /* простой вид включит simple.js */ }
 </script>
 </head>
 <body>

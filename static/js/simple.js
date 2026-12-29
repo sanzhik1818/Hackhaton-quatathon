@@ -13,6 +13,6 @@ export function setMode(mode) {
 }
 export function restoreMode() {
   let saved = "";
-  try { saved = localStorage.getItem(KEY); } catch { /* подробный вид по умолчанию */ }
-  setMode(saved);
+  try { saved = localStorage.getItem(KEY); } catch { /* простой вид по умолчанию */ }
+  setMode(saved || "simple");
 }
