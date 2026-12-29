@@ -24,9 +24,10 @@ export const skippedCount = () => state.data.skipped.reduce((n, p) => n + p.coun
 export const skippedText = () => state.data.skipped.map(p => `${p.why}, строки: ${p.lines}.`).join(" ");
 
 export function drawChecks() {
-  const q = state.data.quality, count = skippedCount();
-  const file = count ? signal(`Пропущено ${plural(count, "строка", "строки", "строк")} с ошибками, остальные посчитаны. ${skippedText()}`, "medium")
-    : signal("Файл проверен: все колонки на месте, строк с ошибками нет.", "low");
+  const q = state.data.quality, count = skippedCount(), { transactions, accounts, total } = state.data;
+  const inside = `${plural(transactions.length, "операция", "операции", "операций")}, ${plural(Object.keys(accounts).length, "счёт", "счёта", "счетов")}, всего ${money(total)}.`;
+  const file = count ? signal(`В файле ${inside} Пропущено ${plural(count, "строка", "строки", "строк")} с ошибками, остальные посчитаны. ${skippedText()}`, "medium")
+    : signal(`В файле ${inside} Все колонки на месте, строк с ошибками нет.`, "low");
   if (!q) {
     $("#checks").innerHTML = `<ul class="signals">${file}</ul><p class="hint">Точность правил видна на файле с правильными ответами. Откройте готовый пример кнопкой ниже
       или добавьте в свой CSV колонку <code>is_suspicious</code> со значениями 1 и 0.</p>`;
