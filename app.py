@@ -1,4 +1,4 @@
-"""TRACE Lite: запуск командой  python app.py"""
+"""SafetyTrace: запуск командой  python app.py"""
 import hashlib
 import mimetypes
 import os
@@ -135,7 +135,7 @@ def report_file(file_id):
         return problem("Операций для отчёта нет.", 404)
     ascii_name = "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in name)
     decision = [("Решение аналитика", request.form.get("status", "")), ("Заметка", request.form.get("note", ""))]
-    return download(report.to_csv(rows, decision), f"TRACE_{ascii_name}.csv")
+    return download(report.to_csv(rows, decision), f"SafetyTrace_{ascii_name}.csv")
 
 
 def download(body, name):
@@ -167,7 +167,7 @@ if __name__ == "__main__":
     find("demo")
     port = int(os.environ.get("PORT") or free_port(8050))
     address = f"http://127.0.0.1:{port}"
-    print(f"\n  TRACE Lite работает: {address}\n  Чтобы остановить, нажмите Ctrl+C.\n", flush=True)
+    print(f"\n  SafetyTrace работает: {address}\n  Чтобы остановить, нажмите Ctrl+C.\n", flush=True)
     if "--open" in sys.argv:
         Timer(1, webbrowser.open, [address]).start()
     app.run(host="127.0.0.1", port=port)

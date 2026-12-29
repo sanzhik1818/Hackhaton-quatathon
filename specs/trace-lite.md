@@ -1,4 +1,4 @@
-# TRACE Lite
+# SafetyTrace
 
 _Status: финальная версия · Date: 2026-12-28_
 

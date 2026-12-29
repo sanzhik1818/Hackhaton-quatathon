@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><title>TRACE Lite: описание решения</title>
+<html lang="ru"><head><meta charset="utf-8"><title>SafetyTrace: описание решения</title>
 <style>
 @page { size: A4; margin: 14mm 16mm; }
 * { box-sizing: border-box; }
@@ -20,8 +20,8 @@ img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px sol
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; } code { font: 9pt Consolas, monospace; } small { color: #5b6780; }
 </style></head><body>
 
-<h1>TRACE <span>Lite</span></h1>
-<p class="lead">Помощник аналитика банка: находит подозрительные переводы, объясняет причины и показывает путь денег.<br><small>QUATATHON 2027, кейс 2, команда Ctrl+c ctrl+v</small></p>
+<h1>Safety<span>Trace</span></h1>
+<p class="lead">Помощник аналитика банка: находит подозрительные переводы, объясняет причины и показывает путь денег.<br><small>SafetyTrace, решение кейса 2 TRACE Lite. QUATATHON 2027, команда Ctrl+c ctrl+v</small></p>
 <div class="numbers">
   <div><b>30</b><span>случаев вместо 1000 строк: с них аналитик начинает проверку</span></div>
   <div><b>100</b><span>операций демо-файла получили высокий риск</span></div>
@@ -36,7 +36,7 @@ img { display: block; } .frame { width: 96%; margin: 0 auto 4pt; border: 1px sol
 <li>Каждая операция и каждый счёт получают риск от 0 до 100 и от одной до трёх причин с точными числами.</li>
 <li>Связанные операции собираются в случай с понятным названием: «683 000 ₸ прошли через 4 счёта».</li>
 <li>Аналитик выбирает случай, смотрит путь денег по шагам и принимает решение. Решение и заметка попадают в отчёт.</li></ol>
-<img class="frame" src="img/screen.png" alt="Рабочий стол TRACE Lite: список случаев, путь денег и решение">
+<img class="frame" src="img/screen.png" alt="Рабочий стол SafetyTrace: список случаев, путь денег и решение">
 <p><small>У каждого цвета один смысл: синий можно нажать, красный важно, жёлтый предупреждение, зелёный спокойно. Чем толще полоса, тем больше сумма. Python, Flask, NetworkX, интерфейс на HTML и JavaScript, работает без интернета. На снимке вид «Просто». Переключатель в шапке включает вид «Подробно»: в нём есть страница «Обзор» с графиками по дням и часам.</small></p>
 
 <h2 class="new">Признаки риска и находки в демо-файле</h2>

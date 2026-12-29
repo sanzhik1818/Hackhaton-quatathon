@@ -22,8 +22,8 @@ const caseRow = c => `<li><a href="${esc(link("case", c.id))}" data-part="${esc(
 
 export function drawStory(back) {
   const { kind, object } = state.current, title = titleOf(kind, object);
-  document.title = `${title}, TRACE Lite`;  // так же называется файл отчёта в PDF
-  $("#print-head").textContent = `Отчёт TRACE Lite, файл ${state.data.name}. Это подсказка для проверки, а не обвинение.`;
+  document.title = `${title}, SafetyTrace`;  // так же называется файл отчёта в PDF
+  $("#print-head").textContent = `Отчёт SafetyTrace, файл ${state.data.name}. Это подсказка для проверки, а не обвинение.`;
   $("#back").hidden = !back; $("#back").textContent = `← Назад: ${back || ""}`;
   $("#graph-title").textContent = title;
   $("#graph-note").textContent = NOTES[kind](object);
