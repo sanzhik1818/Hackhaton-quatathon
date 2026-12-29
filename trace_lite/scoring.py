@@ -63,10 +63,29 @@ def without_repeats(findings):
     return [f for f in findings if f.points >= HIGH or strong.isdisjoint(t.id for t in f.steps)]
 
 
+CALM = {"salary": "Выплаты идут подряд, днём и со старого счёта: похоже на зарплату.",
+        "gift": "Переводили разные люди, и деньги остались на счёте: похоже на сбор."}
+
+
+def calm_groups(ordinary, suspicious):
+    """Операции, похожие на схему, по которым тревоги нет. Те, что вошли в найденные случаи, не берём."""
+    groups, seen = [], set(suspicious)
+    for kind, account, part, *_ in ordinary:
+        part = [t for t in part if t.id not in seen]
+        seen.update(t.id for t in part)
+        if part:
+            groups.append({"kind": kind, "account": account, "count": len(part), "amount": rules.total(part),
+                           "start": part[0].time.isoformat(" ", "seconds"), "reason": CALM[kind], "tx": [t.id for t in part]})
+    return sorted(groups, key=lambda g: (-g["amount"], g["start"]))
+
+
 def analyze(transactions):
     ledger = rules.Ledger(transactions)
     findings = without_repeats([f for rule in rules.SCHEMES for f in rule(ledger)])
-    notes = rules.explained(ledger)
+    ordinary, notes = list(rules.ordinary(ledger)), {}
+    for _, _, part, points, why in ordinary:
+        for t in part:
+            notes.setdefault(t.id, (points, why))
     in_scheme = {t.id for f in findings if f.rule != "amount" for t in f.steps}
 
     parts, account_roles, cases, tx_cases, account_cases = {}, {}, [], {}, {}
@@ -131,4 +150,4 @@ def analyze(transactions):
             "roles": {account: {"name": role.name, "note": role.note} for account, role in f.roles.items()},
         })
     schemes.sort(key=lambda c: (-c["score"], -c["amount"], c["id"]))
-    return {"transactions": rows, "accounts": accounts, "cases": schemes}
+    return {"transactions": rows, "accounts": accounts, "cases": schemes, "calm": calm_groups(ordinary, parts)}

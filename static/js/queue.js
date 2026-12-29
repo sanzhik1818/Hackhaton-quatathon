@@ -34,6 +34,23 @@ export function prepareQueue() {
   for (const list of Object.values(lists)) for (const i of list) i.find = i.find.join(" ").toLowerCase();
   fill ||= lazyList($("#list"), item, 60);
   $("#search").value = ""; $("#only-mine").checked = false;
+  drawCalm();
+}
+
+// Кого программа не обвинила: операции похожи на схему, но есть обычное объяснение
+function drawCalm() {
+  const { calm } = state.data, box = $("#calm"), sum = list => list.reduce((all, g) => all + g.amount, 0);
+  const salary = calm.filter(g => g.kind === "salary"), gift = calm.filter(g => g.kind === "gift");
+  const about = [
+    salary.length && `${plural(salary.length, "рассылка похожа", "рассылки похожи", "рассылок похожи")} на зарплату`,
+    gift.length && `${plural(gift.length, "сбор", "сбора", "сборов")} денег`,
+  ].filter(Boolean).join(", ");
+  box.open = false;
+  box.innerHTML = `<summary><i aria-hidden="true">✓</i><span><b>Похоже на схему, но тревоги нет</b>
+    <small>${plural(calm.reduce((n, g) => n + g.count, 0), ...WORDS.tx)} на ${money(sum(calm))}. ${about}</small></span></summary>
+    <div>${calm.map(g => `<details><summary><span><b>${esc(g.account)}</b>, ${plural(g.count, ...WORDS.tx)}
+      <small>${money(g.amount)}, ${day(g.start)}. ${esc(g.reason)}</small></span></summary>
+      <p><a href="${esc(link("account", g.account))}">Открыть счёт</a>${g.tx.map(id => `<a href="${esc(link("tx", id))}">${esc(id)}</a>`).join("")}</p></details>`).join("")}</div>`;
 }
 
 export function openList(next, words) {
@@ -47,6 +64,7 @@ export function openList(next, words) {
 export function drawQueue() {
   const words = $("#search").value.trim().toLowerCase(), mine = $("#only-mine").checked;
   const items = lists[kind].filter(i => i.find.includes(words) && (!mine || chip(i)));
+  $("#calm").hidden = kind !== "case" || !state.data.calm.length;
   fill(["high", "medium", "low"].flatMap(level => {
     const part = items.filter(i => i.level === level);
     return part.length ? [{ head: level, count: part.length }, ...part] : [];

@@ -443,14 +443,12 @@ def fast_transit(ledger):
     return found
 
 
-def explained(ledger):
-    """Похоже на схему, но есть обычное объяснение: зарплата и сбор денег. Риск остаётся низким."""
-    notes = {}
+def ordinary(ledger):
+    """Похоже на схему, но есть обычное объяснение: зарплата и сбор денег. Отдаёт вид, счёт, операции, баллы и причину."""
     for sender, rows in ledger.sent.items():
         for part in series([t for t in rows if 8 <= t.time.hour < 20], HOUR / 2):
             if len({t.receiver for t in part}) >= CROWD and part[0].age >= 180:
-                for t in part:
-                    notes[t.id] = (5, f"одна из {len(part)} выплат подряд днём со старого счёта: похоже на зарплату")
+                yield "salary", sender, part, 5, f"одна из {len(part)} выплат подряд днём со старого счёта: похоже на зарплату"
     for account, rows in ledger.received.items():
         if account in ledger.shops:
             continue
@@ -458,10 +456,8 @@ def explained(ledger):
             people = len({t.sender for t in part})
             spent = total(between(ledger.sent.get(account, []), part[0].time, part[-1].time + 48 * HOUR))
             if people >= CROWD and spent < total(part) / 2:
-                for t in part:
-                    notes.setdefault(t.id, (20, f"один из {len(part)} переводов от разных людей, "
-                                                f"но деньги остались на счёте: похоже на сбор"))
-    return notes
+                yield "gift", account, part, 20, (f"один из {len(part)} переводов от разных людей, "
+                                                  f"но деньги остались на счёте: похоже на сбор")
 
 
 SCHEMES = (round_trips, split_and_gather, two_cities, mule_chains, collectors, structuring, night_series,

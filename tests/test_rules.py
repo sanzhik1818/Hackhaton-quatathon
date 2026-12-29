@@ -28,6 +28,19 @@ def test_demo_scores_levels_and_reasons():
         assert (item["level"] == "high") == ("high" in item["colors"])  # красная причина есть только у высокого риска
 
 
+def test_demo_calm_groups():
+    """Похоже на схему, но тревоги нет: три зарплаты и один сбор."""
+    result = analyze(load_csv(DEMO)[0])
+    calm, scores = result["calm"], {t["id"]: t["score"] for t in result["transactions"]}
+    ids = [i for g in calm for i in g["tx"]]
+    assert sorted(g["kind"] for g in calm) == ["gift", "salary", "salary", "salary"]
+    assert len(ids) == len(set(ids)) == sum(g["count"] for g in calm) == 61
+    assert sum(g["amount"] for g in calm) == 13_503_000
+    assert all(scores[i] < 40 for i in ids)
+    assert set(ids).isdisjoint(i for c in result["cases"] for i in c["tx"])
+    assert not check(USUAL)["calm"]
+
+
 @pytest.mark.parametrize("seed", range(15))
 def test_every_rule_finds_its_scheme(seed):
     rows = generate(seed)

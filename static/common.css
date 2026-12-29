@@ -3,6 +3,13 @@
 tr[data-href] { cursor: pointer; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; } .legend { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 12.5px; color: var(--soft); }
 
+/* «Похоже на схему, но тревоги нет»: свёрнутый зелёный блок под списком случаев */
+#calm { flex: none; margin: 0 16px 14px; border: 1px solid var(--low); border-radius: 11px; background: var(--low-wash); font-size: 14px; } #calm[hidden] { display: none; }
+#calm summary { display: flex; align-items: flex-start; gap: 9px; padding: 9px 12px; cursor: pointer; list-style: none; } #calm summary::-webkit-details-marker { display: none; } #calm summary span { flex: 1; min-width: 0; } #calm summary::after { content: "›"; color: var(--accent-text); transition: transform var(--smooth); } #calm details[open] > summary::after, #calm[open] > summary::after { transform: rotate(90deg); }
+#calm summary i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--low); color: #fff; font-style: normal; font-size: 12px; line-height: 20px; text-align: center; } #calm small { display: block; font-size: 13px; line-height: 1.35; color: var(--ink); }
+#calm > div { max-height: clamp(90px, 100dvh - 520px, 250px); overflow: auto; } #list { min-height: 130px; } #calm details { border-top: 1px solid var(--line); } #calm p { display: flex; flex-wrap: wrap; gap: 5px 12px; margin: 0; padding: 0 12px 10px; font-size: 13px; } #calm a { color: var(--accent-text); } #calm p a:first-child { flex: 1 1 100%; }
+@media (max-width: 1080px) { .queue { height: auto !important; } #list { max-height: 420px; } #calm > div { max-height: 300px; } }
+
 /* Окно с подробным графиком */
 #detail { width: min(1000px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--edge); border-radius: 20px; background: var(--paper); color: var(--ink); overflow: hidden; } #detail[open] { display: flex; flex-direction: column; animation: drop .2s ease-out; } #detail::backdrop { background: #000a; }
 .detail-head { display: flex; align-items: center; gap: 9px; padding: 16px 20px 0; } .detail-head h2 { flex: 1; font-size: 20px; overflow-wrap: anywhere; }
